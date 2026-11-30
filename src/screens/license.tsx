@@ -33,7 +33,7 @@ import type {
   LicensePagination,
 } from "../service/licenseservice";
 
-import "./license.css";
+import "../css/license.css";
 import { FaArrowLeft } from "react-icons/fa";
 
 const DEFAULT_PAGINATION: LicensePagination = {

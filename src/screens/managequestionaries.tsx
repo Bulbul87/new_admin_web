@@ -6,7 +6,7 @@ import React, {
   useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import "./questionaries.css";
+import "../css/questionaries.css";
 import {
   Activity,
   AlertCircle,

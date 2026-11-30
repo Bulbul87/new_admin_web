@@ -102,7 +102,9 @@ const AdminUsers: React.FC = () => {
   const [exporting, setExporting] = useState(false);
   // ACTIVATION LOADING
   const [activatingId, setActivatingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   // PAGINATION
   const [requesterPage, setRequesterPage] = useState(1);
   const [deactivePage] = useState(1);
@@ -122,6 +124,7 @@ const AdminUsers: React.FC = () => {
       setLoading(true);
       setActiveTab("requester");
       setSearch("");
+      setSelectedUserIds([]);
 
       const response = await getAllUsers(page, ITEMS_PER_PAGE);
 
@@ -155,6 +158,7 @@ const AdminUsers: React.FC = () => {
       setLoading(true);
       setActiveTab("deactive");
       setSearch("");
+      setSelectedUserIds([]);
 
       const [requesterResponse, providerResponse] = await Promise.all([
         getAllUsers(1, 100000),
@@ -199,6 +203,7 @@ const AdminUsers: React.FC = () => {
       setLoading(true);
       setActiveTab("provider");
       setSearch("");
+      setSelectedUserIds([]);
 
       const response = await getAllProviders(page, ITEMS_PER_PAGE);
 
@@ -275,39 +280,116 @@ const AdminUsers: React.FC = () => {
 
 
 
-  // DELETE / SOFT-DELETE REQUESTER OR CAREGIVER
-  const handleDeleteUser = async (id: string) => {
-    if (deletingId) return;
+  // // DELETE / SOFT-DELETE REQUESTER OR CAREGIVER
+  // const handleDeleteUser = async (id: string) => {
+  //   if (deletingId) return;
+
+  //   const confirmed = window.confirm(
+  //     "Are you sure you want to delete this account? This action can affect the user's access."
+  //   );
+
+  //   if (!confirmed) return;
+
+  //   try {
+  //     setDeletingId(id);
+
+  //     await suspendUser(id, "Deleted by admin");
+
+  //     // Remove deleted account from the current UI immediately
+  //     setData((prev) => prev.filter((item) => item._id !== id));
+  //     setOriginalData((prev) => prev.filter((item) => item._id !== id));
+
+  //     toast.success("Account deleted successfully");
+  //   } catch (error: any) {
+  //     console.error("Delete Account Error:", error);
+
+  //     toast.error(
+  //       error?.response?.data?.message ||
+  //       error?.message ||
+  //       "Failed to delete account. Please try again."
+  //     );
+  //   } finally {
+  //     setDeletingId(null);
+  //   }
+  // };
+  const handleSelectUser = (id: string) => {
+    setSelectedUserIds((prev) =>
+      prev.includes(id)
+        ? prev.filter((userId) => userId !== id)
+        : [...prev, id]
+    );
+  };
+
+  const handleSelectAllUsers = () => {
+    const currentIds = data.map((item) => item._id);
+
+    const allSelected = currentIds.every((id) =>
+      selectedUserIds.includes(id)
+    );
+
+    if (allSelected) {
+      setSelectedUserIds((prev) =>
+        prev.filter((id) => !currentIds.includes(id))
+      );
+    } else {
+      setSelectedUserIds((prev) =>
+        [...new Set([...prev, ...currentIds])]
+      );
+    }
+  };
+
+  const handleBulkDeleteUsers = async () => {
+    if (selectedUserIds.length === 0 || bulkDeleting) return;
 
     const confirmed = window.confirm(
-      "Are you sure you want to delete this account? This action can affect the user's access."
+      `Are you sure you want to delete ${selectedUserIds.length} selected account(s)?`
     );
 
     if (!confirmed) return;
 
     try {
-      setDeletingId(id);
+      setBulkDeleting(true);
 
-      await suspendUser(id, "Deleted by admin");
+      const results = await Promise.allSettled(
+        selectedUserIds.map((id) =>
+          suspendUser(id, "Deleted by admin")
+        )
+      );
 
-      // Remove deleted account from the current UI immediately
-      setData((prev) => prev.filter((item) => item._id !== id));
-      setOriginalData((prev) => prev.filter((item) => item._id !== id));
+      const successfulIds = selectedUserIds.filter(
+        (_, index) => results[index].status === "fulfilled"
+      );
 
-      toast.success("Account deleted successfully");
+      const failedCount = results.length - successfulIds.length;
+
+      setData((prev) =>
+        prev.filter((item) => !successfulIds.includes(item._id))
+      );
+
+      setOriginalData((prev) =>
+        prev.filter((item) => !successfulIds.includes(item._id))
+      );
+
+      setSelectedUserIds([]);
+
+      if (failedCount === 0) {
+        toast.success(
+          `${successfulIds.length} account(s) deleted successfully`
+        );
+      } else {
+        toast.warning(
+          `${successfulIds.length} deleted, ${failedCount} failed`
+        );
+      }
     } catch (error: any) {
-      console.error("Delete Account Error:", error);
-
       toast.error(
         error?.response?.data?.message ||
-        error?.message ||
-        "Failed to delete account. Please try again."
+        "Failed to delete selected accounts."
       );
     } finally {
-      setDeletingId(null);
+      setBulkDeleting(false);
     }
   };
-
 
   // ============================================
   // EXPORT ALL REQUESTERS / CAREGIVERS TO EXCEL
@@ -842,12 +924,7 @@ const AdminUsers: React.FC = () => {
           Requesters
         </button>
 
-        <button
-          style={getTabStyle("deactive")}
-          onClick={() => loadDeactiveUsers()}
-        >
-          Deactive Users
-        </button>
+
 
         <button
           style={getTabStyle("provider")}
@@ -873,6 +950,12 @@ const AdminUsers: React.FC = () => {
           onClick={() => navigate("/provider-status")}
         >
           Care giver Status
+        </button>
+        <button
+          style={getTabStyle("deactive")}
+          onClick={() => loadDeactiveUsers()}
+        >
+          Deactive Users
         </button>
       </div>
 
@@ -929,8 +1012,38 @@ const AdminUsers: React.FC = () => {
             display: "flex",
             justifyContent: "flex-end",
             marginBottom: 20,
+            gap: "8px"
           }}
         >
+
+          <button
+            onClick={handleBulkDeleteUsers}
+            disabled={selectedUserIds.length === 0 || bulkDeleting}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "13px 22px",
+              border: "none",
+              borderRadius: 12,
+              background:
+                selectedUserIds.length === 0 || bulkDeleting
+                  ? "#D1D5DB"
+                  : "#DC3545",
+              color: "#fff",
+              fontWeight: 700,
+              cursor:
+                selectedUserIds.length === 0 || bulkDeleting
+                  ? "not-allowed"
+                  : "pointer",
+            }}
+          >
+            <FaTrash size={15} />
+            {bulkDeleting
+              ? "Deleting..."
+              : `Delete Selected (${selectedUserIds.length})`}
+          </button>
+
           <button
             onClick={handleExportExcel}
             disabled={exporting || loading}
@@ -1013,8 +1126,25 @@ const AdminUsers: React.FC = () => {
                     position: "sticky",
                     top: 0,
                     zIndex: 10,
-                  }}
-                >
+                  }}    >
+                  {activeTab !== "deactive" && (
+                    <th style={{ padding: "0 20px", textAlign: "center" }}>
+                      <input
+                        type="checkbox"
+                        checked={
+                          data.length > 0 &&
+                          data.every((item) => selectedUserIds.includes(item._id))
+                        }
+                        onChange={handleSelectAllUsers}
+                        style={{
+                          width: 18,
+                          height: 18,
+                          cursor: "pointer",
+                        }}
+                      />
+                    </th>
+                  )}
+
                   {["Profile", "Email", "Phone Number", "Status", "Action"].map(
                     (heading) => (
                       <th
@@ -1046,6 +1176,21 @@ const AdminUsers: React.FC = () => {
                       borderBottom: "1px solid rgba(20,52,74,.08)",
                     }}
                   >
+
+                    {activeTab !== "deactive" && (
+                      <td style={{ padding: "18px 20px", textAlign: "center" }}>
+                        <input
+                          type="checkbox"
+                          checked={selectedUserIds.includes(item._id)}
+                          onChange={() => handleSelectUser(item._id)}
+                          style={{
+                            width: 18,
+                            height: 18,
+                            cursor: "pointer",
+                          }}
+                        />
+                      </td>
+                    )}
                     {/* PROFILE */}
                     <td style={{ padding: "18px 24px" }}>
                       <div
@@ -1273,37 +1418,7 @@ const AdminUsers: React.FC = () => {
                             </button>
                           </>
                         )}
-                        {/* DELETE REQUESTER / CAREGIVER */}
-                        {activeTab !== "deactive" && (
-                          <button
-                            type="button"
-                            title="Delete account"
-                            aria-label="Delete account"
-                            onClick={() => handleDeleteUser(item._id)}
-                            disabled={deletingId !== null}
-                            style={{
-                              width: 40,
-                              height: 40,
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              border: "1px solid rgba(220,53,69,0.2)",
-                              borderRadius: 10,
-                              cursor: deletingId !== null ? "not-allowed" : "pointer",
-                              background:
-                                deletingId === item._id ? "#D1D5DB" : "#FFF1F2",
-                              color: "#DC3545",
-                              opacity: deletingId !== null ? 0.7 : 1,
-                              transition: "all 0.2s ease",
-                            }}
-                          >
-                            {deletingId === item._id ? (
-                              <span style={{ fontSize: 11 }}>...</span>
-                            ) : (
-                              <FaTrash size={15} />
-                            )}
-                          </button>
-                        )}
+
 
                         {/* SEE PROFILE */}
                         <button

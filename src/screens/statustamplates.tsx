@@ -27,7 +27,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import "./status.css";
+import "../css/status.css";
 
 import {
  type ServiceStatusTemplate,

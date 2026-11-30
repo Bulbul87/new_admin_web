@@ -23,7 +23,7 @@ import {
   type ServiceCatalogItem,
 } from "../service/service_catlog";
 
-import "./service_crud.css";
+import "../css/service_crud.css";
 
 // ============================================================
 // TYPES

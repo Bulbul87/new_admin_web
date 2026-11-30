@@ -23,7 +23,7 @@ import {
   type CaregiverServiceCategory,
 } from "../service/caregiverservice";
 
-import "../screens/CaregiverService.css";
+import "../css/CaregiverService.css";
 import "./CaregiverServiceModal.css";
 
 interface CaregiverServiceModalProps {

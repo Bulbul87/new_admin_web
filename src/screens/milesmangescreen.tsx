@@ -24,7 +24,7 @@ import {
     type StateMiles,
 } from "../service/statemiles.service";
 
-import "./stateMiles.css";
+import "../css/stateMiles.css";
 
 const MilesManageScreen: React.FC = () => {
     const navigate = useNavigate();

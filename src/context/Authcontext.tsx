@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+} from "react";
 import type { ReactNode } from "react";
 import { loginAdmin, signupAdmin } from "../service/auth.service";
 
@@ -28,9 +34,11 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const useAdminAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
+
   if (!context) {
     throw new Error("useAdminAuth must be used within AdminAuthProvider");
   }
+
   return context;
 };
 
@@ -44,11 +52,6 @@ export const AdminAuthProvider: React.FC<Props> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadStoredAuth();
-  }, []);
-
-  // ✅ LOAD FROM localStorage
-  const loadStoredAuth = () => {
     try {
       const storedToken = localStorage.getItem("adminToken");
       const storedUser = localStorage.getItem("adminUser");
@@ -57,14 +60,14 @@ export const AdminAuthProvider: React.FC<Props> = ({ children }) => {
         setToken(storedToken);
         setUser(JSON.parse(storedUser));
       }
-    } catch (err) {
-      console.log("Load auth error", err);
+    } catch (error) {
+      console.error("Load auth error:", error);
+      logout();
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
-  // ✅ LOGIN
   const login = async (email: string, password: string) => {
     try {
       setIsLoading(true);
@@ -72,28 +75,29 @@ export const AdminAuthProvider: React.FC<Props> = ({ children }) => {
       const res = await loginAdmin(email, password);
 
       const user = res?.user;
-      const authToken = res?.accessToken;
+      const accessToken = res?.accessToken;
+      const refreshToken = res?.refreshToken;
 
-      if (!user || !authToken) {
+      if (!user || !accessToken || !refreshToken) {
         throw new Error("Invalid login response");
       }
 
-      // ✅ STORE
-      localStorage.setItem("adminToken", authToken);
+      localStorage.setItem("adminToken", accessToken);
+      localStorage.setItem("adminRefreshToken", refreshToken);
       localStorage.setItem("adminUser", JSON.stringify(user));
       localStorage.setItem("adminRole", user.role);
 
       setUser(user);
-      setToken(authToken);
-    } catch (err) {
-      console.log("Login error:", err);
-      throw err;
+      setToken(accessToken);
+
+    } catch (error) {
+      console.error("Login error:", error);
+      throw error;
     } finally {
       setIsLoading(false);
     }
   };
 
-  // ✅ REGISTER
   const register = async (
     name: string,
     email: string,
@@ -112,29 +116,32 @@ export const AdminAuthProvider: React.FC<Props> = ({ children }) => {
       });
 
       const user = res?.user;
-      const authToken = res?.accessToken;
+      const accessToken = res?.accessToken;
+      const refreshToken = res?.refreshToken;
 
-      if (!user || !authToken) {
+      if (!user || !accessToken || !refreshToken) {
         throw new Error("Invalid signup response");
       }
 
-      localStorage.setItem("adminToken", authToken);
+      localStorage.setItem("adminToken", accessToken);
+      localStorage.setItem("adminRefreshToken", refreshToken);
       localStorage.setItem("adminUser", JSON.stringify(user));
       localStorage.setItem("adminRole", user.role);
 
       setUser(user);
-      setToken(authToken);
-    } catch (err) {
-      console.log("Signup error:", err);
-      throw err;
+      setToken(accessToken);
+
+    } catch (error) {
+      console.error("Signup error:", error);
+      throw error;
     } finally {
       setIsLoading(false);
     }
   };
 
-  // ✅ LOGOUT
   const logout = () => {
     localStorage.removeItem("adminToken");
+    localStorage.removeItem("adminRefreshToken");
     localStorage.removeItem("adminUser");
     localStorage.removeItem("adminRole");
 

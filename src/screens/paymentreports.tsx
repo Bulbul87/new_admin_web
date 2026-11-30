@@ -1,4 +1,4 @@
-import "./paymentreport.css";
+import "../css/paymentreport.css";
 import React, { useMemo, useState } from "react";
 import {
   Wallet,

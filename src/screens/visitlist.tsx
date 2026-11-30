@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
-import "./visit.css";
+import "../css/visit.css";
 
 import {
   getAllAccessCodeVisits,

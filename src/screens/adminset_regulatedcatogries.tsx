@@ -32,7 +32,7 @@ import {
 
 import { FaArrowLeft } from "react-icons/fa6";
 import { useNavigate } from "react-router-dom";
-import "./regulation.css";
+import "../css/regulation.css";
 
 type RegulationType = "regulated" | "non-regulated";
 

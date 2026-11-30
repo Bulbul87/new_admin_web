@@ -6,7 +6,7 @@ import {
   replyToSupportTicket,
   type SupportTicket as SupportTicketType,
 } from "../service/supportTickets";
-import "./support.css";
+import "../css/support.css";
 import { Ticket } from "lucide-react";
 import { MdOutlineAirplaneTicket, MdOutlineCheckCircle, MdOutlinePendingActions } from "react-icons/md";
 import { toast } from "react-toastify";

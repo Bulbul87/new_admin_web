@@ -42,7 +42,7 @@ import {
   type PastServicesParams,
 } from "../service/adminbookingservice";
 
-import "./bookinghistory.css";
+import "../css/bookinghistory.css";
 
 type Tab =
   | "bookings"

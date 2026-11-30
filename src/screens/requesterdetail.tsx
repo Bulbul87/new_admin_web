@@ -4,7 +4,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { FaEnvelope, FaPhone, FaCheckCircle, FaUserCircle, FaStar, FaTimes } from "react-icons/fa";
 import { ArrowLeft, CalendarDays } from "lucide-react";
 import { getAllUsers, getProfileImage, getAdminUserReviews } from "../service/admin.service";
-import "./requester.css";
+import "../css/requester.css";
 
 
 interface UserAvatarProps {

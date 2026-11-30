@@ -15,7 +15,7 @@ export const loginAdmin = async (
     password,
   });
 
-  console.log("LOGIN API RESPONSE:", res);
+ 
 
   return res;
 };

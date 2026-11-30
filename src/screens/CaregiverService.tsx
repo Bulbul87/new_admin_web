@@ -26,7 +26,7 @@ import {
     type CaregiverServiceCategory,
 } from "../service/caregiverservice";
 
-import "./CaregiverService.css";
+import "../css/CaregiverService.css";
 import { FaArrowLeft } from "react-icons/fa";
 
 const CaregiverService: React.FC = () => {

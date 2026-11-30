@@ -28,7 +28,7 @@ import {
   type PaymentReceipt,
 } from "../service/paymentReceiptService";
 
-import "./paymentreceipt.css";
+import "../css/paymentreceipt.css";
 
 /* =========================================
    FORMAT CURRENCY

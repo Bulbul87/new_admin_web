@@ -13,7 +13,7 @@ import {
     ArrowLeftRight,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import "./SetTransportationDistance.css";
+import "../css/SetTransportationDistance.css";
 import { useNavigate } from "react-router-dom";
 import {
     getAllStateDistances,
