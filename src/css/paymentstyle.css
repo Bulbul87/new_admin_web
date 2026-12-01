@@ -194,6 +194,7 @@
        border-radius: 21px;
        background: rgba(255, 255, 255, .97);
        box-shadow: 0 8px 25px rgba(19, 52, 74, .05);
+       margin-bottom: 20px;
    }
 
    .payment-receipts-page .receipt-filter-title {
@@ -376,32 +377,93 @@
        font-size: 10px;
    }
 
-   .payment-receipts-page tbody td>span.rounded-full {
-       padding: 6px 11px;
-       border-width: 1px;
-       font-size: 10px;
-       font-weight: 800;
-       letter-spacing: .015em;
-   }
+ .payment-receipts-page .receipt-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 11px;
+    border: 1px solid;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .015em;
+    white-space: nowrap;
+}
+
+/* Completed */
+.payment-receipts-page .receipt-status-badge.completed {
+    background-color: #dcfce7;
+    color: #15803d;
+    border-color: #bbf7d0;
+}
+
+/* Cancelled */
+.payment-receipts-page .receipt-status-badge.cancelled {
+    background-color: #fee2e2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+/* Authorized */
+.payment-receipts-page .receipt-status-badge.authorized {
+    background-color: #dbeafe;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+}
+
+/* Pending */
+.payment-receipts-page .receipt-status-badge.pending {
+    background-color: #fef3c7;
+    color: #b45309;
+    border-color: #fde68a;
+}
+
+/* Processing */
+.payment-receipts-page .receipt-status-badge.processing {
+    background-color: #f3e8ff;
+    color: #7e22ce;
+    border-color: #e9d5ff;
+}
+
+/* Refunded */
+.payment-receipts-page .receipt-status-badge.refunded {
+    background-color: #ffedd5;
+    color: #c2410c;
+    border-color: #fed7aa;
+}
+
+/* Failed */
+.payment-receipts-page .receipt-status-badge.failed {
+    background-color: #ffe4e6;
+    color: #be123c;
+    border-color: #fecdd3;
+}
+
+/* Default */
+.payment-receipts-page .receipt-status-badge.default {
+    background-color: #f1f5f9;
+    color: #475569;
+    border-color: #e2e8f0;
+}
+
+
 
    .payment-receipts-page tbody td button {
        min-height: 34px;
        padding: 0 12px;
        border: 1px solid #cfe2f5;
        border-radius: 9px;
-       background: linear-gradient(180deg, #f5faff, #eaf4ff);
-       color: #24618b;
-       font-size: 11px;
-       font-weight: 800;
-   }
-
-   .payment-receipts-page tbody td button:hover {
-       transform: translateY(-1px);
+         transform: translateY(-1px);
        border-color: #14344A;
        background: linear-gradient(120deg, #14344A, #1769A5);
        color: #fff;
        box-shadow: 0 5px 12px rgba(20, 52, 74, .16);
+       font-size: 11px;
+       font-weight: 800;
+       display: flex;
+       align-items: center;
    }
+
+
 
    .payment-receipts-page .receipt-pagination {
        min-height: 70px;

@@ -21,7 +21,7 @@ import { toast } from "react-toastify";
 import {
   paymentReceiptService,
  type PaymentReceipt,
- type PaymentStatus,
+
 } from "../service/paymentReceiptService";
 
 const PAGE_SIZE = 20;
@@ -83,27 +83,6 @@ const getAmount = (payment: PaymentReceipt) => {
   );
 };
 
-const getStatusClasses = (status?: PaymentStatus) => {
-  const value = String(status || "").toLowerCase();
-
-  if (["completed", "succeeded", "paid"].includes(value)) {
-    return "bg-green-50 text-green-700 border-green-200";
-  }
-
-  if (["pending", "processing", "authorized", "held"].includes(value)) {
-    return "bg-yellow-50 text-yellow-700 border-yellow-200";
-  }
-
-  if (["failed", "cancelled", "canceled"].includes(value)) {
-    return "bg-red-50 text-red-700 border-red-200";
-  }
-
-  if (value === "refunded") {
-    return "bg-purple-50 text-purple-700 border-purple-200";
-  }
-
-  return "bg-gray-100 text-gray-700 border-gray-200";
-};
 
 const PaymentReceipts: React.FC = () => {
   const navigate = useNavigate();
@@ -206,6 +185,7 @@ const PaymentReceipts: React.FC = () => {
         background: "#F3F6FB",
         padding: "8px",
       }} >
+        
    
       <div className="mx-auto max-w-[1600px] space-y-6">
 
@@ -500,11 +480,13 @@ const PaymentReceipts: React.FC = () => {
                       </td>
 
                       <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold capitalize ${getStatusClasses(payment.status)}`}
-                        >
-                          {payment.status || "Unknown"}
-                        </span>
+                       <span
+  className={`receipt-status-badge ${
+    payment.status?.toLowerCase() || "default"
+  }`}
+>
+  {payment.status}
+</span>
                       </td>
 
                       <td className="px-5 py-4 text-center">
