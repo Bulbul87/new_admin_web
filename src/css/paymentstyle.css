@@ -228,6 +228,8 @@
        color: #334b5e;
        font-size: 12px;
        font-weight: 600;
+    padding-left: 8px;
+    padding-right: 8px;
        transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
    }
 
