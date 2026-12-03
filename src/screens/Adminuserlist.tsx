@@ -278,40 +278,6 @@ const AdminUsers: React.FC = () => {
     }
   };
 
-
-
-  // // DELETE / SOFT-DELETE REQUESTER OR CAREGIVER
-  // const handleDeleteUser = async (id: string) => {
-  //   if (deletingId) return;
-
-  //   const confirmed = window.confirm(
-  //     "Are you sure you want to delete this account? This action can affect the user's access."
-  //   );
-
-  //   if (!confirmed) return;
-
-  //   try {
-  //     setDeletingId(id);
-
-  //     await suspendUser(id, "Deleted by admin");
-
-  //     // Remove deleted account from the current UI immediately
-  //     setData((prev) => prev.filter((item) => item._id !== id));
-  //     setOriginalData((prev) => prev.filter((item) => item._id !== id));
-
-  //     toast.success("Account deleted successfully");
-  //   } catch (error: any) {
-  //     console.error("Delete Account Error:", error);
-
-  //     toast.error(
-  //       error?.response?.data?.message ||
-  //       error?.message ||
-  //       "Failed to delete account. Please try again."
-  //     );
-  //   } finally {
-  //     setDeletingId(null);
-  //   }
-  // };
   const handleSelectUser = (id: string) => {
     setSelectedUserIds((prev) =>
       prev.includes(id)
