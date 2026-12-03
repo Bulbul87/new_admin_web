@@ -109,6 +109,9 @@ const AdminUsers: React.FC = () => {
   const [requesterPage, setRequesterPage] = useState(1);
   const [deactivePage] = useState(1);
   const [providerPage, setProviderPage] = useState(1);
+  // True only while showing client-side, global Provider search results.
+  const [providerGlobalSearch, setProviderGlobalSearch] = useState(false);
+  const [requesterGlobalSearch, setRequesterGlobalSearch] = useState(false);
 
   const [requesterTotalPages, setRequesterTotalPages] = useState(1);
   const [deactiveTotalPages] = useState(1);
@@ -116,7 +119,19 @@ const AdminUsers: React.FC = () => {
 
   const ITEMS_PER_PAGE = 20;
 
-
+  // During global Provider search, paginate the filtered results on the frontend.
+  const visibleData =
+    activeTab === "provider" && providerGlobalSearch
+      ? data.slice(
+          (providerPage - 1) * ITEMS_PER_PAGE,
+          providerPage * ITEMS_PER_PAGE
+        )
+      : activeTab === "requester" && requesterGlobalSearch
+        ? data.slice(
+            (requesterPage - 1) * ITEMS_PER_PAGE,
+            requesterPage * ITEMS_PER_PAGE
+          )
+        : data;
 
   // FETCH ACTIVE REQUESTERS
   const loadRequesters = async (page = requesterPage) => {
@@ -124,6 +139,7 @@ const AdminUsers: React.FC = () => {
       setLoading(true);
       setActiveTab("requester");
       setSearch("");
+      setRequesterGlobalSearch(false);
       setSelectedUserIds([]);
 
       const response = await getAllUsers(page, ITEMS_PER_PAGE);
@@ -158,6 +174,8 @@ const AdminUsers: React.FC = () => {
       setLoading(true);
       setActiveTab("deactive");
       setSearch("");
+      setRequesterGlobalSearch(false);
+      setProviderGlobalSearch(false);
       setSelectedUserIds([]);
 
       const [requesterResponse, providerResponse] = await Promise.all([
@@ -203,6 +221,7 @@ const AdminUsers: React.FC = () => {
       setLoading(true);
       setActiveTab("provider");
       setSearch("");
+      setProviderGlobalSearch(false);
       setSelectedUserIds([]);
 
       const response = await getAllProviders(page, ITEMS_PER_PAGE);
@@ -278,6 +297,40 @@ const AdminUsers: React.FC = () => {
     }
   };
 
+
+
+  // // DELETE / SOFT-DELETE REQUESTER OR CAREGIVER
+  // const handleDeleteUser = async (id: string) => {
+  //   if (deletingId) return;
+
+  //   const confirmed = window.confirm(
+  //     "Are you sure you want to delete this account? This action can affect the user's access."
+  //   );
+
+  //   if (!confirmed) return;
+
+  //   try {
+  //     setDeletingId(id);
+
+  //     await suspendUser(id, "Deleted by admin");
+
+  //     // Remove deleted account from the current UI immediately
+  //     setData((prev) => prev.filter((item) => item._id !== id));
+  //     setOriginalData((prev) => prev.filter((item) => item._id !== id));
+
+  //     toast.success("Account deleted successfully");
+  //   } catch (error: any) {
+  //     console.error("Delete Account Error:", error);
+
+  //     toast.error(
+  //       error?.response?.data?.message ||
+  //       error?.message ||
+  //       "Failed to delete account. Please try again."
+  //     );
+  //   } finally {
+  //     setDeletingId(null);
+  //   }
+  // };
   const handleSelectUser = (id: string) => {
     setSelectedUserIds((prev) =>
       prev.includes(id)
@@ -287,7 +340,7 @@ const AdminUsers: React.FC = () => {
   };
 
   const handleSelectAllUsers = () => {
-    const currentIds = data.map((item) => item._id);
+    const currentIds = visibleData.map((item) => item._id);
 
     const allSelected = currentIds.every((id) =>
       selectedUserIds.includes(id)
@@ -596,36 +649,218 @@ const AdminUsers: React.FC = () => {
 
   // SEARCH
   useEffect(() => {
-    if (!search.trim()) {
-      setData(originalData);
-      return;
-    }
+    let cancelled = false;
 
-    const query = search.toLowerCase().trim();
+    const runSearch = async () => {
+      const query = search.toLowerCase().trim();
 
-    const filteredData = originalData.filter((item) => {
+      // REQUESTER: fetch every API page, then search across all active requesters.
+      if (activeTab === "requester") {
+        if (!query) {
+          setLoading(false);
+          if (requesterGlobalSearch) {
+            await loadRequesters(1);
+          }
+          return;
+        }
 
-      const fullName =
-        item.name ||
-        `${item.firstName || ""} ${item.lastName || ""}`;
+        try {
+          setLoading(true);
 
-      const publicId =
-        item.requestorInfo?.publicRequesterId ||
-        item.providerInfo?.publicProviderId ||
-        item.publicRequesterId ||
-        item.publicProviderId ||
-        "";
+          const firstResponse = await getAllUsers(1, ITEMS_PER_PAGE);
+          const totalPages = Math.max(
+            1,
+            firstResponse?.pagination?.totalPages || 1
+          );
 
-      return (
-        fullName.toLowerCase().includes(query) ||
-        (item.email || "").toLowerCase().includes(query) ||
-        publicId.toLowerCase().includes(query)
-      );
-    });
+          let allRequesters = [...(firstResponse?.users || [])];
 
-    setData(filteredData);
-  }, [search, originalData]);
+          if (totalPages > 1) {
+            const remainingPages = await Promise.all(
+              Array.from({ length: totalPages - 1 }, (_, index) =>
+                getAllUsers(index + 2, ITEMS_PER_PAGE)
+              )
+            );
 
+            remainingPages.forEach((response) => {
+              allRequesters = allRequesters.concat(response?.users || []);
+            });
+          }
+
+          if (cancelled) return;
+
+          const activeRequesters = allRequesters
+            .filter((user: any) => user.isActive === true)
+            .map((user: any) => ({
+              ...user,
+              _isProvider: false,
+            }));
+
+          const filteredRequesters = activeRequesters.filter((item: any) => {
+            const fullName = (
+              item.name ||
+              `${item.firstName || ""} ${item.lastName || ""}`
+            ).toLowerCase();
+
+            const publicId = (
+              item.requestorInfo?.publicRequesterId ||
+              item.publicRequesterId ||
+              ""
+            ).toLowerCase();
+
+            return (
+              fullName.includes(query) ||
+              (item.email || "").toLowerCase().includes(query) ||
+              publicId.includes(query)
+            );
+          });
+
+          setOriginalData(activeRequesters);
+          setData(filteredRequesters);
+          setRequesterPage(1);
+          setRequesterTotalPages(
+            Math.max(1, Math.ceil(filteredRequesters.length / ITEMS_PER_PAGE))
+          );
+          setRequesterGlobalSearch(true);
+          setSelectedUserIds([]);
+        } catch (error) {
+          if (!cancelled) {
+            console.error("Global Requester Search Error:", error);
+            setData([]);
+            setOriginalData([]);
+            setRequesterPage(1);
+            setRequesterTotalPages(1);
+          }
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+
+        return;
+      }
+
+      // PROVIDER: fetch every API page, then search across all active providers.
+      if (activeTab === "provider") {
+        if (!query) {
+          // Stop the search loader if the user clears the input during a fetch.
+          setLoading(false);
+
+          // Restore the normal server-paginated Provider list after clearing search.
+          if (providerGlobalSearch) {
+            await loadProviders(1);
+          }
+          return;
+        }
+
+        try {
+          setLoading(true);
+
+          const firstResponse = await getAllProviders(1, ITEMS_PER_PAGE);
+          const totalPages = Math.max(
+            1,
+            firstResponse?.pagination?.totalPages || 1
+          );
+
+          let allProviders = [...(firstResponse?.users || [])];
+
+          if (totalPages > 1) {
+            const remainingPages = await Promise.all(
+              Array.from({ length: totalPages - 1 }, (_, index) =>
+                getAllProviders(index + 2, ITEMS_PER_PAGE)
+              )
+            );
+
+            remainingPages.forEach((response) => {
+              allProviders = allProviders.concat(response?.users || []);
+            });
+          }
+
+          if (cancelled) return;
+
+          const activeProviders = allProviders
+            .filter((provider: any) => provider.isActive === true)
+            .map((provider: any) => ({
+              ...provider,
+              _isProvider: true,
+            }));
+
+          const filteredProviders = activeProviders.filter((item: any) => {
+            const fullName = (
+              item.name ||
+              `${item.firstName || ""} ${item.lastName || ""}`
+            ).toLowerCase();
+
+            const publicId = (
+              item.providerInfo?.publicProviderId ||
+              item.publicProviderId ||
+              ""
+            ).toLowerCase();
+
+            return (
+              fullName.includes(query) ||
+              (item.email || "").toLowerCase().includes(query) ||
+              publicId.includes(query)
+            );
+          });
+
+          setOriginalData(activeProviders);
+          setData(filteredProviders);
+          setProviderPage(1);
+          setProviderTotalPages(
+            Math.max(1, Math.ceil(filteredProviders.length / ITEMS_PER_PAGE))
+          );
+          setProviderGlobalSearch(true);
+          setSelectedUserIds([]);
+        } catch (error) {
+          if (!cancelled) {
+            console.error("Global Provider Search Error:", error);
+            setData([]);
+            setOriginalData([]);
+            setProviderPage(1);
+            setProviderTotalPages(1);
+          }
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+
+        return;
+      }
+
+      // REQUESTER / DEACTIVE: retain the existing local search behavior.
+      if (!query) {
+        setData(originalData);
+        return;
+      }
+
+      const filteredData = originalData.filter((item) => {
+        const fullName = (
+          item.name ||
+          `${item.firstName || ""} ${item.lastName || ""}`
+        ).toLowerCase();
+
+        const publicId = (
+          item.requestorInfo?.publicRequesterId ||
+          item.providerInfo?.publicProviderId ||
+          item.publicRequesterId ||
+          item.publicProviderId ||
+          ""
+        ).toLowerCase();
+
+        return (
+          fullName.includes(query) ||
+          (item.email || "").toLowerCase().includes(query) ||
+          publicId.includes(query)
+        );
+      });
+
+      setData(filteredData);
+    };
+
+    runSearch();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [search, activeTab]);
 
   // PAGINATION BUTTON STYLE
   const getPageButtonStyle = (
@@ -668,10 +903,14 @@ const AdminUsers: React.FC = () => {
     const loadPage = (page: number) => {
       if (page === currentPage || loading) return;
 
-      if (activeTab === "requester") {
+      if (activeTab === "requester" && requesterGlobalSearch) {
+        setRequesterPage(page);
+      } else if (activeTab === "requester") {
         loadRequesters(page);
       } else if (activeTab === "deactive") {
         loadDeactiveUsers();
+      } else if (providerGlobalSearch) {
+        setProviderPage(page);
       } else {
         loadProviders(page);
       }
@@ -1098,8 +1337,8 @@ const AdminUsers: React.FC = () => {
                       <input
                         type="checkbox"
                         checked={
-                          data.length > 0 &&
-                          data.every((item) => selectedUserIds.includes(item._id))
+                          visibleData.length > 0 &&
+                           visibleData.every((item) => selectedUserIds.includes(item._id))
                         }
                         onChange={handleSelectAllUsers}
                         style={{
@@ -1131,7 +1370,7 @@ const AdminUsers: React.FC = () => {
               </thead>
 
               <tbody>
-                {data.map((item, index) => (
+                {visibleData.map((item, index) => (
 
 
                   <tr
