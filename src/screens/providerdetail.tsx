@@ -17,7 +17,7 @@ import {
   FaUserCircle,
   FaTimes,
 } from "react-icons/fa";
-import { ArrowLeft, } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import rating1 from "../assets/rating1.png";
 import rating2 from "../assets/rating2.png";
 import rating3 from "../assets/rating3.png";
@@ -32,6 +32,9 @@ import {
   addCaregiverLicense,
   updateCaregiverLicense,
   deleteCaregiverLicense,
+  uploadAdminProfilePhoto,
+  getCaregiverProfile,
+  updateCaregiverProfile,
 } from "../service/admin.service";
 import { BriefcaseBusiness } from "lucide-react";
 import CaregiverServiceModal from "../components/caregiverservicemodel";
@@ -112,10 +115,13 @@ const UserAvatar: React.FC<UserAvatarProps> = ({ profileImage }) => {
       className="w-10 h-10 rounded-full object-cover"
       style={{
         display: "block",
-        minWidth: "108px",
-        minHeight: "108px",
-        borderRadius: "50%",
-        flexShrink: 0,
+  width: 104,
+  height: 104,
+  minWidth: 104,
+  minHeight: 104,
+  borderRadius: "50%",
+  objectFit: "cover",
+  flexShrink: 0,
       }}
       onLoad={() => {
         console.log("Profile image loaded:", profileImage);
@@ -668,6 +674,29 @@ const [licenseForm, setLicenseForm] = useState({
 });
 
 const [licenseFile, setLicenseFile] = useState<File | null>(null);
+const [photoUploading, setPhotoUploading] = useState(false);
+const [photoPreview, setPhotoPreview] = useState("");
+const [showProfileModal, setShowProfileModal] = useState(false);
+const [profileSaving, setProfileSaving] = useState(false);
+
+const [profileForm, setProfileForm] = useState({
+  firstName: "",
+  middleName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  gender: "",
+  dateOfBirth: "",
+  professionalTitle: "",
+  experience: "",
+  bio: "",
+  caringMessage: "",
+  workAreaAddress: "",
+  zipCode: "",
+  radius: "",
+  latitude: "",
+  longitude: "",
+});
 
   useEffect(() => {
     let active = true;
@@ -908,6 +937,216 @@ useEffect(() => {
     setShowReviews(false);
     setReviewsError("");
   };
+
+
+  const handleProfilePhotoUpload = async (
+  event: React.ChangeEvent<HTMLInputElement>
+) => {
+  const file = event.target.files?.[0];
+
+  if (!file || !id || photoUploading) return;
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    alert("Only JPG, JPEG and PNG images are allowed.");
+    event.target.value = "";
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert("Image size must not exceed 5 MB.");
+    event.target.value = "";
+    return;
+  }
+
+  const previewUrl = URL.createObjectURL(file);
+
+  try {
+    setPhotoUploading(true);
+    setPhotoPreview(previewUrl);
+
+    const response = await uploadAdminProfilePhoto(id, file);
+
+    const updatedImage = response?.data?.profileImage;
+
+    if (!updatedImage) {
+      throw new Error("Profile photo URL was not returned by server.");
+    }
+
+    setProvider((previous: any) => ({
+      ...previous,
+      profileImage: updatedImage,
+    }));
+
+    setPhotoPreview("");
+
+    alert("Caregiver profile photo updated successfully.");
+  } catch (error: any) {
+    console.error("Caregiver profile photo upload failed:", error);
+
+    setPhotoPreview("");
+
+    alert(
+      error?.message || "Unable to upload caregiver profile photo."
+    );
+  } finally {
+    URL.revokeObjectURL(previewUrl);
+    setPhotoUploading(false);
+    event.target.value = "";
+  }
+};
+
+const openEditProfile = async () => {
+  if (!id) return;
+
+  try {
+    const response: any = await getCaregiverProfile(id);
+
+    const profile =
+      response?.data?.caregiver ||
+      response?.data?.profile ||
+      response?.caregiver ||
+      response?.profile ||
+      response?.data ||
+      response;
+
+    const profileInfo = profile?.providerInfo || {};
+    const area = profile?.workArea || profileInfo?.workArea || {};
+    const center = area?.center || {};
+
+    setProfileForm({
+      firstName: profile?.firstName || provider?.firstName || "",
+      middleName: profile?.middleName || provider?.middleName || "",
+      lastName: profile?.lastName || provider?.lastName || "",
+      email: profile?.email || provider?.email || "",
+      phone: profile?.phone || provider?.phone || "",
+      gender: profile?.gender || profileInfo?.gender || "",
+      dateOfBirth: profile?.dateOfBirth
+        ? String(profile.dateOfBirth).slice(0, 10)
+        : "",
+      professionalTitle:
+        profile?.professionalTitle ||
+        profileInfo?.professionalTitle ||
+        "",
+      experience: String(
+        profile?.experience ?? profileInfo?.experience ?? ""
+      ),
+      bio: profile?.bio || profileInfo?.bio || "",
+      caringMessage:
+        profile?.caringMessage || profileInfo?.caringMessage || "",
+      workAreaAddress: area?.address || "",
+      zipCode: area?.zipCode || "",
+      radius: String(area?.radius ?? ""),
+      latitude: String(center?.latitude ?? ""),
+      longitude: String(center?.longitude ?? ""),
+    });
+
+    setShowProfileModal(true);
+  } catch (error: any) {
+    console.error("Failed to load caregiver profile:", error);
+    alert(error?.message || "Unable to load caregiver profile.");
+  }
+};
+
+
+const handleSaveProfile = async () => {
+  if (!id) return;
+
+  if (
+    !profileForm.firstName.trim() ||
+    !profileForm.lastName.trim() ||
+    !profileForm.email.trim()
+  ) {
+    alert("First Name, Last Name and Email are required.");
+    return;
+  }
+
+  try {
+    setProfileSaving(true);
+
+    const payload = {
+      firstName: profileForm.firstName.trim(),
+      middleName: profileForm.middleName.trim(),
+      lastName: profileForm.lastName.trim(),
+      email: profileForm.email.trim(),
+      phone: profileForm.phone.trim(),
+      dateOfBirth: profileForm.dateOfBirth || undefined,
+
+      providerInfo: {
+        gender: profileForm.gender,
+        professionalTitle: profileForm.professionalTitle.trim(),
+        experience:
+          profileForm.experience === ""
+            ? undefined
+            : Number(profileForm.experience),
+        bio: profileForm.bio.trim(),
+        caringMessage: profileForm.caringMessage.trim(),
+
+        workArea: {
+          address: profileForm.workAreaAddress.trim(),
+          zipCode: profileForm.zipCode.trim(),
+          radius:
+            profileForm.radius === ""
+              ? undefined
+              : Number(profileForm.radius),
+
+          center: {
+            latitude:
+              profileForm.latitude === ""
+                ? undefined
+                : Number(profileForm.latitude),
+
+            longitude:
+              profileForm.longitude === ""
+                ? undefined
+                : Number(profileForm.longitude),
+          },
+        },
+      },
+    };
+
+    const response: any = await updateCaregiverProfile(id, payload);
+
+    console.log("CAREGIVER UPDATE RESPONSE:", response);
+
+    setProvider((previous: any) => ({
+      ...previous,
+      firstName: payload.firstName,
+      middleName: payload.middleName,
+      lastName: payload.lastName,
+      email: payload.email,
+      phone: payload.phone,
+      dateOfBirth: payload.dateOfBirth,
+      providerInfo: {
+        ...previous?.providerInfo,
+        ...payload.providerInfo,
+      },
+    }));
+
+    setShowProfileModal(false);
+
+    alert("Caregiver profile updated successfully.");
+
+  } catch (error: any) {
+    console.error(
+      "CAREGIVER PROFILE UPDATE ERROR:",
+      error?.response?.data || error
+    );
+
+    alert(
+      error?.response?.data?.message ||
+      error?.message ||
+      "Unable to update caregiver profile."
+    );
+  } finally {
+    setProfileSaving(false);
+  }
+};
 
   const handleLicenseDocumentUpload = async (
     licenseId: string,
@@ -1283,33 +1522,87 @@ const handleDeleteLicense = async (licenseId: string) => {
             flexWrap: "wrap",
           }}
         >
-          {/* Profile Image */}
-          <div
-            style={{
-              width: 104,
-              height: 104,
-              minWidth: 104,
-              flexShrink: 0,
-              borderRadius: "50%",
-              border: "4px solid #FFFFFF",
-              boxShadow: "0 5px 16px rgba(0,0,0,0.12)",
-              overflow: "hidden",
-              background: "#FFFFFF",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <UserAvatar
-              profileImage={
-                provider.profileImage ||
-                provider.providerInfo?.profileImage ||
-                provider.providerInfo?.profilePhoto ||
-                provider.profilePhoto ||
-                ""
-              }
-            />
-          </div>
+         {/* CAREGIVER PROFILE IMAGE WITH EDIT ICON */}
+<div
+  style={{
+    position: "relative",
+    width: 104,
+    height: 104,
+    minWidth: 104,
+    flexShrink: 0,
+  }}
+>
+  {/* PROFILE IMAGE */}
+  <div
+    style={{
+      width: 104,
+      height: 104,
+      borderRadius: "50%",
+      border: "4px solid #FFFFFF",
+      boxShadow: "0 5px 16px rgba(0,0,0,0.12)",
+      overflow: "hidden",
+      background: "#FFFFFF",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+    }}
+  >
+    <UserAvatar
+      key={
+        photoPreview ||
+        provider.profileImage ||
+        provider.providerInfo?.profileImage ||
+        provider.providerInfo?.profilePhoto ||
+        provider.profilePhoto ||
+        "default"
+      }
+      profileImage={
+        photoPreview ||
+        provider.profileImage ||
+        provider.providerInfo?.profileImage ||
+        provider.providerInfo?.profilePhoto ||
+        provider.profilePhoto ||
+        ""
+      }
+    />
+  </div>
+
+  {/* EDIT ICON */}
+  <label
+    title="Change Profile Photo"
+    style={{
+      position: "absolute",
+      right: 0,
+      bottom: 3,
+      width: 34,
+      height: 34,
+      borderRadius: "50%",
+      background: "#14344A",
+      color: "#FFFFFF",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      border: "3px solid #FFFFFF",
+      cursor: photoUploading ? "not-allowed" : "pointer",
+      opacity: photoUploading ? 0.6 : 1,
+      boxShadow: "0 3px 8px rgba(0,0,0,0.2)",
+    }}
+  >
+    {photoUploading ? (
+      <span style={{ fontSize: 10 }}>...</span>
+    ) : (
+      <Pencil size={16} />
+    )}
+
+    <input
+      type="file"
+      accept="image/jpeg,image/jpg,image/png"
+      onChange={handleProfilePhotoUpload}
+      disabled={photoUploading}
+      style={{ display: "none" }}
+    />
+  </label>
+</div>
 
           {/* Caregiver Details */}
           <div style={{ flex: "1 1 260px", minWidth: 0 }}>
@@ -1459,6 +1752,26 @@ const handleDeleteLicense = async (licenseId: string) => {
     <BriefcaseBusiness size={17} />
     Activate Categories
   </button>
+  <button
+  type="button"
+  onClick={() => void openEditProfile()}
+  style={{
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    padding: "11px 16px",
+    border: "1px solid #14344A",
+    borderRadius: 12,
+    background: "#FFFFFF",
+    color: "#14344A",
+    fontWeight: 700,
+    fontSize: 13,
+    cursor: "pointer",
+  }}
+>
+  <Pencil size={16} />
+  Edit Profile
+</button>
 </div>
       </section>
 
@@ -2453,6 +2766,240 @@ const handleDeleteLicense = async (licenseId: string) => {
       </div>
 
       {/* model */}
+
+
+      {showProfileModal && (
+  <div
+    onClick={() => !profileSaving && setShowProfileModal(false)}
+    style={{
+      position: "fixed",
+      inset: 0,
+      zIndex: 10001,
+      background: "rgba(15, 23, 42, 0.58)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20,
+    }}
+  >
+    <div
+      onClick={(event) => event.stopPropagation()}
+      style={{
+        width: "100%",
+        maxWidth: 750,
+        maxHeight: "90vh",
+        overflowY: "auto",
+        background: "#FFFFFF",
+        borderRadius: 20,
+        padding: 25,
+        boxShadow: "0 24px 70px rgba(0,0,0,0.25)",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 22,
+        }}
+      >
+        <h2 style={{ margin: 0, color: colors.navy, fontSize: 20 }}>
+          Edit Caregiver Profile
+        </h2>
+
+        <button
+          type="button"
+          disabled={profileSaving}
+          onClick={() => setShowProfileModal(false)}
+          style={{
+            border: "none",
+            background: "#F1F5F9",
+            borderRadius: 9,
+            width: 36,
+            height: 36,
+            cursor: "pointer",
+          }}
+        >
+          <FaTimes />
+        </button>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+          gap: 16,
+        }}
+      >
+        {(
+          [
+            ["firstName", "First Name"],
+            ["middleName", "Middle Name"],
+            ["lastName", "Last Name"],
+            ["email", "Email"],
+            ["phone", "Phone"],
+            ["professionalTitle", "Professional Title"],
+            ["experience", "Experience (Years)"],
+          ] as const
+        ).map(([key, label]) => (
+          <div key={key}>
+            <label style={labelStyle}>{label}</label>
+            <input
+              type={key === "experience" ? "number" : "text"}
+              value={profileForm[key]}
+              onChange={(event) =>
+                setProfileForm((previous) => ({
+                  ...previous,
+                  [key]: event.target.value,
+                }))
+              }
+              style={licenseInputStyle}
+            />
+          </div>
+        ))}
+
+        <div>
+          <label style={labelStyle}>Gender</label>
+          <select
+            value={profileForm.gender}
+            onChange={(event) =>
+              setProfileForm((previous) => ({
+                ...previous,
+                gender: event.target.value,
+              }))
+            }
+            style={licenseInputStyle}
+          >
+            <option value="">Select Gender</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div>
+          <label style={labelStyle}>Date of Birth</label>
+          <input
+            type="date"
+            value={profileForm.dateOfBirth}
+            onChange={(event) =>
+              setProfileForm((previous) => ({
+                ...previous,
+                dateOfBirth: event.target.value,
+              }))
+            }
+            style={licenseInputStyle}
+          />
+        </div>
+
+        {(
+          [
+            ["workAreaAddress", "Work Area Address"],
+            ["zipCode", "ZIP Code"],
+            ["radius", "Service Radius (Miles)"],
+            ["latitude", "Center Latitude"],
+            ["longitude", "Center Longitude"],
+          ] as const
+        ).map(([key, label]) => (
+          <div key={key}>
+            <label style={labelStyle}>{label}</label>
+            <input
+              type={["radius", "latitude", "longitude"].includes(key) ? "number" : "text"}
+              value={profileForm[key]}
+              onChange={(event) =>
+                setProfileForm((previous) => ({
+                  ...previous,
+                  [key]: event.target.value,
+                }))
+              }
+              style={licenseInputStyle}
+            />
+          </div>
+        ))}
+
+        <div style={{ gridColumn: "1 / -1" }}>
+          <label style={labelStyle}>Bio</label>
+          <textarea
+            rows={4}
+            value={profileForm.bio}
+            onChange={(event) =>
+              setProfileForm((previous) => ({
+                ...previous,
+                bio: event.target.value,
+              }))
+            }
+            style={{
+              ...licenseInputStyle,
+              resize: "vertical",
+            }}
+          />
+        </div>
+
+        <div style={{ gridColumn: "1 / -1" }}>
+          <label style={labelStyle}>Caring Message</label>
+          <textarea
+            rows={3}
+            value={profileForm.caringMessage}
+            onChange={(event) =>
+              setProfileForm((previous) => ({
+                ...previous,
+                caringMessage: event.target.value,
+              }))
+            }
+            style={{
+              ...licenseInputStyle,
+              resize: "vertical",
+            }}
+          />
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: 10,
+          marginTop: 24,
+        }}
+      >
+        <button
+          type="button"
+          disabled={profileSaving}
+          onClick={() => setShowProfileModal(false)}
+          style={{
+            border: `1px solid ${colors.border}`,
+            borderRadius: 9,
+            padding: "11px 17px",
+            background: "#FFFFFF",
+            color: colors.navy,
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          disabled={profileSaving}
+          onClick={() => void handleSaveProfile()}
+          style={{
+            border: "none",
+            borderRadius: 9,
+            padding: "11px 20px",
+            background: "linear-gradient(135deg, #14344A, #1E5276)",
+            color: "#FFFFFF",
+            fontWeight: 700,
+            cursor: profileSaving ? "not-allowed" : "pointer",
+            opacity: profileSaving ? 0.7 : 1,
+          }}
+        >
+          {profileSaving ? "Saving..." : "Save Changes"}
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
 
       {showLicenseModal && (

@@ -52,6 +52,16 @@ export interface LicenseProofUploadResponse {
   };
 }
 
+export interface AdminProfilePhotoUploadResponse {
+  success: boolean;
+  message: string;
+  data: {
+    userId: string;
+    role: "user" | "provider";
+    profileImage: string;
+  };
+}
+
 export interface User {
   _id: string;
   firstName?: string;
@@ -81,6 +91,57 @@ export interface User {
 
   [key: string]: any;
 }
+
+// ==============================
+// ADMIN PROFILE TYPES
+// ==============================
+
+export interface AdminProfileAddress {
+  street?: string;
+  aptSuite?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  country?: string;
+  [key: string]: any;
+}
+
+export interface AdminRequesterProfile {
+  _id: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  gender?: string;
+  dateOfBirth?: string;
+  profileImage?: string;
+  address?: AdminProfileAddress;
+  requestorInfo?: Record<string, any>;
+  requestorHomeServices?: any[];
+  requestorCarePreferences?: any[];
+  [key: string]: any;
+}
+
+export interface AdminCaregiverProfile {
+  _id: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  gender?: string;
+  dateOfBirth?: string;
+  profileImage?: string;
+  address?: AdminProfileAddress;
+  experience?: any;
+  bio?: string;
+  professionalTitle?: string;
+  caringMessage?: string;
+  workArea?: Record<string, any>;
+  [key: string]: any;
+}
+
 
 // ==============================
 // PAGINATION TYPES
@@ -483,4 +544,89 @@ export const deleteCaregiverLicense = async (
 };
 
 
+// ======================================
+// ADMIN REQUESTER PROFILE APIs
+// ======================================
 
+// Get requester profile
+export const getRequesterProfile = async (
+  userId: string
+) => {
+  return api.get(
+    `/admin/requesters/${encodeURIComponent(userId)}/profile`
+  );
+};
+
+// Update requester profile
+export const updateRequesterProfile = async (
+  userId: string,
+  profileData: Partial<AdminRequesterProfile>
+) => {
+  return api.put(
+    `/admin/requesters/${encodeURIComponent(userId)}/profile`,
+    profileData
+  );
+};
+
+
+// ======================================
+// ADMIN CAREGIVER PROFILE APIs
+// ======================================
+
+// Get caregiver profile
+export const getCaregiverProfile = async (
+  userId: string
+) => {
+  return api.get(
+    `/admin/caregivers/${encodeURIComponent(userId)}/profile`
+  );
+};
+
+// Update caregiver profile
+export const updateCaregiverProfile = async (
+  userId: string,
+  profileData: Partial<AdminCaregiverProfile>
+) => {
+  return api.put(
+    `/admin/caregivers/${encodeURIComponent(userId)}/profile`,
+    profileData
+  );
+};
+
+
+// ======================================
+// ADMIN PROFILE PHOTO UPLOAD API
+// ======================================
+
+export const uploadAdminProfilePhoto = async (
+  userId: string,
+  file: File
+): Promise<AdminProfilePhotoUploadResponse> => {
+  const formData = new FormData();
+
+  // Backend multer field name: photo
+  formData.append("photo", file);
+
+  const token = localStorage.getItem("adminToken");
+
+  const response = await fetch(
+    `https://api.senioramerica.us/api/admin/users/${encodeURIComponent(userId)}/profile-photo`,
+    {
+      method: "POST",
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: formData,
+    }
+  );
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.message || "Profile photo upload failed"
+    );
+  }
+
+  return result;
+};

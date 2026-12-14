@@ -1,15 +1,80 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { FaEnvelope, FaPhone, FaCheckCircle, FaUserCircle, FaStar, FaTimes } from "react-icons/fa";
-import { ArrowLeft, CalendarDays } from "lucide-react";
-import { getAllUsers, getProfileImage, getAdminUserReviews } from "../service/admin.service";
-import "../css/requester.css";
+import {
+  FaEnvelope,
+  FaPhone,
+  FaCheckCircle,
+  FaUserCircle,
+  FaStar,
+  FaTimes,
+} from "react-icons/fa";
+import { ArrowLeft, CalendarDays, Pencil, Save, X } from "lucide-react";
 
+import {
+  getAllUsers,
+  getProfileImage,
+  getAdminUserReviews,
+  getRequesterProfile,
+  updateRequesterProfile,
+  uploadAdminProfilePhoto,
+} from "../service/admin.service";
+
+import "../css/requester.css";
 
 interface UserAvatarProps {
   profileImage?: string | null;
 }
+
+interface RequesterForm {
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  gender: string;
+  dateOfBirth: string;
+  street: string;
+  aptSuite: string;
+  city: string;
+  state: string;
+  zipCode: string;
+  country: string;
+  username: string;
+  displayName: string;
+  aboutYou: string;
+  occupation: string;
+  medicalNote: string;
+  allergies: string;
+basicCareInformation: any;
+requestorHomeServices: any[];
+requestorCarePreferences: any[];
+}
+
+const emptyForm: RequesterForm = {
+  firstName: "",
+  middleName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  gender: "",
+  dateOfBirth: "",
+  street: "",
+  aptSuite: "",
+  city: "",
+  state: "",
+  zipCode: "",
+  country: "",
+  username: "",
+  displayName: "",
+  aboutYou: "",
+  occupation: "",
+  medicalNote: "",
+  allergies: "",
+  basicCareInformation: {},
+requestorHomeServices: [],
+requestorCarePreferences: [],
+};
 
 const UserAvatar: React.FC<UserAvatarProps> = ({ profileImage }) => {
   const [imageError, setImageError] = useState(false);
@@ -24,9 +89,9 @@ const UserAvatar: React.FC<UserAvatarProps> = ({ profileImage }) => {
       <FaUserCircle
         className="text-gray-400"
         style={{
-          width: "40px",
-          height: "40px",
-          minWidth: "40px",
+          width: 108,
+          height: 108,
+          minWidth: 108,
           flexShrink: 0,
         }}
       />
@@ -37,34 +102,66 @@ const UserAvatar: React.FC<UserAvatarProps> = ({ profileImage }) => {
     <img
       src={getProfileImage(profileImage)}
       alt="User Profile"
-      width={40}
-      height={40}
+      width={108}
+      height={108}
       crossOrigin="anonymous"
       className="w-10 h-10 rounded-full object-cover"
       style={{
         display: "block",
-        minWidth: "108px",
-        minHeight: "108px",
-        borderRadius:"50%",
+        width: 108,
+        height: 108,
+        minWidth: 108,
+        minHeight: 108,
+        borderRadius: "50%",
+        objectFit: "cover",
         flexShrink: 0,
       }}
-      onLoad={() => {
-        console.log("Profile image loaded:", profileImage);
-      }}
-      onError={(e) => {
-        console.error("Profile image failed:", e.currentTarget.src);
-        setImageError(true);
-      }}
+      onError={() => setImageError(true)}
     />
   );
 };
 
+// Handles different possible API response structures.
+const extractProfile = (response: any): any => {
+  let result = response?.data ?? response;
+
+  if (result?.requester) result = result.requester;
+  else if (result?.user) result = result.user;
+  else if (result?.profile) result = result.profile;
+
+  return result || {};
+};
+
+const toDateInput = (value: any): string => {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toISOString().split("T")[0];
+};
+
+
+const cloneData = <T,>(value: T): T => {
+  if (value === null || value === undefined) return value;
+  return JSON.parse(JSON.stringify(value));
+};
 
 const RequesterDetails: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+
   const [requester, setRequester] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // Edit profile states
+  const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState<RequesterForm>(emptyForm);
+  const [formError, setFormError] = useState("");
+
+  // Reviews states
   const [showReviews, setShowReviews] = useState(false);
   const [reviews, setReviews] = useState<any[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
@@ -72,13 +169,549 @@ const RequesterDetails: React.FC = () => {
   const [reviewPage, setReviewPage] = useState(1);
   const [hasNextReviewPage, setHasNextReviewPage] = useState(false);
   const [reviewSummary, setReviewSummary] = useState<any>(null);
-const [totalReviewCount, setTotalReviewCount] = useState(0);
+  const [totalReviewCount, setTotalReviewCount] = useState(0);
+
+  const [photoUploading, setPhotoUploading] = useState(false);
+const [photoPreview, setPhotoPreview] = useState("");
+
+  // Populate form from requester data
+  const populateForm = (user: any) => {
+    const info = user?.requestorInfo || {};
+    const address = user?.address || {};
+
+    setFormData({
+      firstName: user?.firstName || "",
+      middleName: user?.middleName || "",
+      lastName: user?.lastName || "",
+      email: user?.email || "",
+      phone: user?.phone || "",
+      gender: user?.gender || "",
+      dateOfBirth: toDateInput(user?.dateOfBirth),
+    
+
+      street: address?.street || "",
+      aptSuite: address?.aptSuite || "",
+      city: address?.city || "",
+      state: address?.state || "",
+      zipCode: address?.zipCode || "",
+      country: address?.country || "",
+
+      username: info?.username || "",
+      displayName: info?.displayName || "",
+      aboutYou: info?.aboutYou || "",
+      occupation: info?.occupation || "",
+      medicalNote: info?.medicalNote || "",
+      allergies: info?.allergies || "",
+    // Keep the original object and array structures.
+    basicCareInformation: cloneData(
+      info?.basicCareInformation || {}
+    ),
+
+    requestorHomeServices: cloneData(
+      user?.requestorHomeServices || []
+    ),
+
+    requestorCarePreferences: cloneData(
+      user?.requestorCarePreferences || []
+    ),
+    });
+  };
+
+  const fetchRequesterDetails = async () => {
+    if (!id) return;
+
+    try {
+      setLoading(true);
+
+      let legacyRequester: any = null;
+      let profileRequester: any = null;
+
+      // Existing users API is retained for system-managed display fields.
+      try {
+        const firstRes = await getAllUsers(1, 100);
+        let users = [...(firstRes.users || [])];
+        const totalPages = firstRes.pagination?.totalPages || 1;
+
+        for (let page = 2; page <= totalPages; page++) {
+          const res = await getAllUsers(page, 100);
+          users = [...users, ...(res.users || [])];
+        }
+
+        legacyRequester = users.find(
+          (item: any) =>
+            item._id?.toString() === id && item.role === "user"
+        );
+      } catch (error) {
+        console.error("Failed to fetch requester list:", error);
+      }
+
+      // Dedicated requester profile API.
+      try {
+        const response = await getRequesterProfile(id);
+        profileRequester = extractProfile(response);
+      } catch (error) {
+        console.error("Failed to fetch requester profile:", error);
+      }
+
+      const combinedRequester = {
+        ...(legacyRequester || {}),
+        ...(profileRequester || {}),
+        // Keep system-managed fields from the existing users API.
+        isActive: legacyRequester?.isActive,
+        location: legacyRequester?.location,
+        liveLocation: legacyRequester?.liveLocation,
+        isEmailVerified: legacyRequester?.isEmailVerified,
+        isPhoneVerified: legacyRequester?.isPhoneVerified,
+        lastLogin: legacyRequester?.lastLogin,
+        paymentMethods: legacyRequester?.paymentMethods,
+      };
+
+      if (legacyRequester || profileRequester?._id) {
+        setRequester(combinedRequester);
+        populateForm(combinedRequester);
+      } else {
+        setRequester(null);
+      }
+    } catch (error) {
+      console.error("Failed to fetch requester details:", error);
+      setRequester(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRequesterDetails();
+  }, [id]);
+
+
+  const handleProfilePhotoUpload = async (
+  event: React.ChangeEvent<HTMLInputElement>
+) => {
+  const file = event.target.files?.[0];
+
+  if (!file || !id || photoUploading) return;
+
+  const allowedTypes = ["image/jpeg", "image/jpg", "image/png"];
+
+  if (!allowedTypes.includes(file.type)) {
+    window.alert("Only JPG, JPEG and PNG images are allowed.");
+    event.target.value = "";
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    window.alert("Image size must not exceed 5 MB.");
+    event.target.value = "";
+    return;
+  }
+
+  const previewUrl = URL.createObjectURL(file);
+
+  try {
+    setPhotoUploading(true);
+    setPhotoPreview(previewUrl);
+
+    const result = await uploadAdminProfilePhoto(id, file);
+
+    const updatedImage = result?.data?.profileImage;
+
+    if (!updatedImage) {
+      throw new Error("Profile photo URL was not returned by server.");
+    }
+
+    setRequester((previous: any) => ({
+      ...previous,
+      profileImage: updatedImage,
+    }));
+
+    setPhotoPreview("");
+
+    window.alert("Requester profile photo updated successfully.");
+  } catch (error: any) {
+    console.error("Profile photo upload failed:", error);
+
+    setPhotoPreview("");
+
+    window.alert(
+      error?.message || "Unable to upload profile photo."
+    );
+  } finally {
+    URL.revokeObjectURL(previewUrl);
+    setPhotoUploading(false);
+    event.target.value = "";
+  }
+};
+  const handleInputChange = (
+    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
+    const { name, value } = event.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const hiddenEditorKeys = new Set([
+  "_id",
+  "id",
+  "serviceId",
+  "__v",
+]);
+
+const updateStructuredField = (
+  field: keyof RequesterForm,
+  path: (string | number)[],
+  value: any
+) => {
+  setFormData((previous) => {
+    const updated: any = cloneData(previous[field]);
+
+    let current = updated;
+
+    for (let i = 0; i < path.length - 1; i++) {
+      current = current[path[i]];
+    }
+
+    current[path[path.length - 1]] = value;
+
+    return {
+      ...previous,
+      [field]: updated,
+    };
+  });
+};
+
+const renderStructuredEditor = (
+  field: keyof RequesterForm,
+  value: any,
+  path: (string | number)[] = [],
+  depth = 0
+): React.ReactNode => {
+  // ARRAY
+  if (Array.isArray(value)) {
+    const isObjectArray = value.some(
+      (item) => item !== null && typeof item === "object"
+    );
+
+    // Array of strings/numbers
+    if (!isObjectArray) {
+      return (
+        <div style={{ marginTop: 8 }}>
+          <textarea
+            value={value.join("\n")}
+            rows={Math.max(3, Math.min(value.length + 1, 6))}
+            placeholder="Enter one value per line"
+            onChange={(event) => {
+              const lines = event.target.value
+                .split("\n")
+                .filter((line) => line.trim() !== "");
+
+              const originalType = value[0];
+
+              const updatedValues =
+                typeof originalType === "number"
+                  ? lines.map(Number)
+                  : lines;
+
+              updateStructuredField(
+                field,
+                path,
+                updatedValues
+              );
+            }}
+            style={{
+              ...inputStyle,
+              resize: "vertical",
+              minHeight: 85,
+            }}
+          />
+
+          <p style={{ color: "#94a3b8", fontSize: 11, marginTop: 5 }}>
+            Enter each value on a separate line.
+          </p>
+        </div>
+      );
+    }
+
+    // Array of objects
+    return (
+      <div style={{ display: "grid", gap: 12, marginTop: 10 }}>
+        {value.map((item: any, index: number) => (
+          <div
+            key={item?._id || item?.id || index}
+            style={{
+              padding: 16,
+              background: "#f8fafc",
+              border: "1px solid #e2e8f0",
+              borderRadius: 13,
+            }}
+          >
+            <div
+              style={{
+                color: "#14344A",
+                fontWeight: 700,
+                marginBottom: 12,
+                fontSize: 14,
+              }}
+            >
+              {item?.name ||
+                item?.serviceName ||
+                item?.serviceName ||
+                `Item ${index + 1}`}
+            </div>
+
+            {renderStructuredEditor(
+              field,
+              item,
+              [...path, index],
+              depth + 1
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // OBJECT
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value).filter(
+      ([key]) => !hiddenEditorKeys.has(key)
+    );
+
+    if (!entries.length) {
+      return (
+        <p style={{ color: "#94a3b8", fontSize: 13 }}>
+          No editable details available.
+        </p>
+      );
+    }
+
+    return (
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+          gap: 15,
+          marginTop: depth === 0 ? 0 : 10,
+        }}
+      >
+        {entries.map(([key, item]) => {
+          const nested =
+            item !== null && typeof item === "object";
+
+          const label = labelFor(key);
+
+          return (
+            <div
+              key={`${path.join("-")}-${key}`}
+              style={{
+                minWidth: 0,
+                gridColumn:
+                  nested ? "1 / -1" : undefined,
+                padding: nested ? 14 : 0,
+                background: nested ? "#fbfcfe" : "transparent",
+                border: nested ? "1px solid #e8edf3" : "none",
+                borderRadius: 11,
+              }}
+            >
+              <label style={fieldLabelStyle}>
+                {label}
+              </label>
+
+              {nested ? (
+                renderStructuredEditor(
+                  field,
+                  item,
+                  [...path, key],
+                  depth + 1
+                )
+              ) : typeof item === "boolean" ? (
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 9,
+                    padding: 10,
+                    border: "1px solid #dbe4ec",
+                    borderRadius: 10,
+                    cursor: "pointer",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={item}
+                    onChange={(event) =>
+                      updateStructuredField(
+                        field,
+                        [...path, key],
+                        event.target.checked
+                      )
+                    }
+                  />
+                  <span style={{ color: "#14344A", fontSize: 14 }}>
+                    {item ? "Yes" : "No"}
+                  </span>
+                </label>
+              ) : (
+               
+<input
+  type={
+    typeof item === "number"
+      ? "number"
+      : "text"
+  }
+  value={
+    item === null || item === undefined
+      ? ""
+      : typeof item === "object"
+        ? JSON.stringify(item)
+        : String(item)
+  }
+  onChange={(event) => {
+    const newValue =
+      typeof item === "number"
+        ? Number(event.target.value)
+        : event.target.value;
+
+    updateStructuredField(
+      field,
+      [...path, key],
+      newValue
+    );
+  }}
+  style={inputStyle}
+/>
+
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return null;
+};
+
+
+  const handleEditProfile = () => {
+    populateForm(requester);
+    setFormError("");
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    populateForm(requester);
+    setFormError("");
+    setIsEditing(false);
+  };
+
+
+const handleSaveProfile = async (event: React.FormEvent) => {
+  event.preventDefault();
+
+  if (!id || saving) return;
+
+  try {
+    setSaving(true);
+    setFormError("");
+
+    const payload: any = {
+      firstName: formData.firstName.trim(),
+      middleName: formData.middleName.trim(),
+      lastName: formData.lastName.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+      gender: formData.gender,
+      dateOfBirth: formData.dateOfBirth || null,
+    
+
+      address: {
+        street: formData.street.trim(),
+        aptSuite: formData.aptSuite.trim(),
+        city: formData.city.trim(),
+        state: formData.state.trim(),
+        zipCode: formData.zipCode.trim(),
+        country: formData.country.trim(),
+      },
+
+      requestorInfo: {
+        username: formData.username.trim(),
+        displayName: formData.displayName.trim(),
+        aboutYou: formData.aboutYou.trim(),
+        occupation: formData.occupation.trim(),
+        medicalNote: formData.medicalNote.trim(),
+        allergies: formData.allergies.trim(),
+
+        // Preserve the complete nested object.
+        basicCareInformation: cloneData(
+          formData.basicCareInformation
+        ),
+      },
+
+      // Preserve complete arrays and their nested objects.
+      requestorHomeServices: cloneData(
+        formData.requestorHomeServices
+      ),
+
+      requestorCarePreferences: cloneData(
+        formData.requestorCarePreferences
+      ),
+    };
+
+    const response = await updateRequesterProfile(id, payload);
+    const updatedProfile = extractProfile(response);
+
+    const updatedRequester = {
+      ...requester,
+      ...payload,
+      ...(updatedProfile?._id ? updatedProfile : {}),
+
+      // Preserve fields not controlled by profile editing.
+      isActive: requester?.isActive,
+      location: requester?.location,
+      liveLocation: requester?.liveLocation,
+      isEmailVerified: requester?.isEmailVerified,
+      isPhoneVerified: requester?.isPhoneVerified,
+      lastLogin: requester?.lastLogin,
+      paymentMethods: requester?.paymentMethods,
+    };
+
+    setRequester(updatedRequester);
+    populateForm(updatedRequester);
+    setIsEditing(false);
+
+    window.alert("Requester profile updated successfully.");
+  } catch (error: any) {
+    console.error("Failed to update requester profile:", error);
+
+    setFormError(
+      error?.message ||
+      "Unable to update requester profile. Please try again."
+    );
+  } finally {
+    setSaving(false);
+  }
+};
+
+
+  // Reviews
   const fetchRequesterReviews = async (page = 1) => {
     if (!id) return;
+
     try {
       setReviewsLoading(true);
       setReviewsError("");
-      const response: any = await getAdminUserReviews(id, "requester", page, 10);
+
+      const response: any = await getAdminUserReviews(
+        id,
+        "requester",
+        page,
+        10
+      );
+
       const reviewList = Array.isArray(response)
         ? response
         : Array.isArray(response?.data)
@@ -86,22 +719,27 @@ const [totalReviewCount, setTotalReviewCount] = useState(0);
           : Array.isArray(response?.reviews)
             ? response.reviews
             : [];
-      setReviews(reviewList);
-      setReviewSummary(response?.summary || response?.profile?.summary || null);
-      const totalCount =
-  Number(
-    response?.summary?.totalReviews ??
-    response?.profile?.summary?.totalReviews ??
-    response?.pagination?.total ??
-    response?.pagination?.totalReviews ??
-    response?.totalReviews ??
-    response?.total ??
-    0
-  );
 
-setTotalReviewCount(totalCount);
+      setReviews(reviewList);
+      setReviewSummary(
+        response?.summary || response?.profile?.summary || null
+      );
+
+      const totalCount = Number(
+        response?.summary?.totalReviews ??
+          response?.profile?.summary?.totalReviews ??
+          response?.pagination?.total ??
+          response?.pagination?.totalReviews ??
+          response?.totalReviews ??
+          response?.total ??
+          0
+      );
+
+      setTotalReviewCount(totalCount);
       setReviewPage(page);
+
       const totalPages = Number(response?.pagination?.totalPages);
+
       setHasNextReviewPage(
         Number.isFinite(totalPages) && totalPages > 0
           ? page < totalPages
@@ -109,7 +747,9 @@ setTotalReviewCount(totalCount);
       );
     } catch (error: any) {
       console.error("Failed to fetch requester reviews:", error);
-      setReviewsError(error?.message || "Unable to load reviews. Please try again.");
+      setReviewsError(
+        error?.message || "Unable to load reviews. Please try again."
+      );
       setReviews([]);
       setHasNextReviewPage(false);
     } finally {
@@ -130,41 +770,22 @@ setTotalReviewCount(totalCount);
 
   const formatReviewDate = (value: any) => {
     if (!value) return "Date unavailable";
+
     const date = new Date(value);
+
     return Number.isNaN(date.getTime())
       ? "Date unavailable"
-      : date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+      : date.toLocaleDateString("en-US", {
+          month: "short",
+          day: "2-digit",
+          year: "numeric",
+        });
   };
 
-  useEffect(() => {
-    const fetchRequesterDetails = async () => {
-      try {
-        setLoading(true);
-        const firstRes = await getAllUsers(1, 100);
-        let users = [...(firstRes.users || [])];
-        const totalPages = firstRes.pagination?.totalPages || 1;
-
-        for (let page = 2; page <= totalPages; page++) {
-          const res = await getAllUsers(page, 100);
-          users = [...users, ...(res.users || [])];
-        }
-
-        const matchedRequester = users.find(
-          (item: any) => item._id?.toString() === id && item.role === "user"
-        );
-        setRequester(matchedRequester || null);
-      } catch (error) {
-        console.error("Failed to fetch requester details:", error);
-        setRequester(null);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchRequesterDetails();
-  }, [id]);
-
+  // Existing object display helpers
   const hiddenKeys = new Set([
+      "_id",
+      "id",
     "password",
     "passwordHash",
     "__v",
@@ -196,28 +817,59 @@ setTotalReviewCount(totalCount);
 
   const formatValue = (value: any): string => {
     if (value === null || value === undefined || value === "") return "N/A";
+
     if (typeof value === "boolean") return value ? "Yes" : "No";
-    if (typeof value === "string" || typeof value === "number") return String(value);
+
+    if (typeof value === "string" || typeof value === "number") {
+      return String(value);
+    }
+
     if (Array.isArray(value)) {
       if (!value.length) return "N/A";
-      if (value.every((item) => item === null || ["string", "number", "boolean"].includes(typeof item))) {
+
+      if (
+        value.every(
+          (item) =>
+            item === null ||
+            ["string", "number", "boolean"].includes(typeof item)
+        )
+      ) {
         return value.map((item) => formatValue(item)).join(", ");
       }
+
       return `${value.length} item(s)`;
     }
+
     return "Details available";
   };
 
-  const renderObject = (value: any, depth = 0): React.ReactNode => {
+  const renderObject = (
+    value: any,
+    depth = 0
+  ): React.ReactNode => {
     if (!value || typeof value !== "object") return null;
-    const entries = Object.entries(value).filter(([key, item]) => !isHiddenKey(key) && item !== undefined);
+
+ const entries = Object.entries(value).filter(
+  ([key, item]) =>
+    !isHiddenKey(key) &&
+    item !== undefined &&
+    !(
+      typeof item === "string" &&
+      /^[a-f\d]{24}$/i.test(item)
+    )
+);
+
     if (!entries.length) {
-      return <p style={{ color: "#777", margin: 0 }}>No details available</p>;
+      return (
+        <p style={{ color: "#777", margin: 0 }}>
+          No details available
+        </p>
+      );
     }
 
     return (
       <div
-      className="main-data-div"
+        className="main-data-div"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
@@ -226,8 +878,15 @@ setTotalReviewCount(totalCount);
         }}
       >
         {entries.map(([key, item]) => {
-          const isNestedObject = item !== null && typeof item === "object";
-          const isComplexArray = Array.isArray(item) && item.some((entry) => entry !== null && typeof entry === "object");
+          const isNestedObject =
+            item !== null && typeof item === "object";
+
+          const isComplexArray =
+            Array.isArray(item) &&
+            item.some(
+              (entry) => entry !== null && typeof entry === "object"
+            );
+
           return (
             <div
               key={`${depth}-${key}`}
@@ -238,25 +897,62 @@ setTotalReviewCount(totalCount);
                 border: "1px solid #e8edf3",
                 borderRadius: 12,
                 background: "#fbfcfe",
-                gridColumn: isNestedObject || isComplexArray ? "1/-1": undefined,
+                gridColumn:
+                  isNestedObject || isComplexArray ? "1/-1" : undefined,
               }}
             >
-              <p style={{ margin: "0 0 6px", color: "#718096", fontSize: 12, fontWeight: 600 }}>
+              <p
+                style={{
+                  margin: "0 0 6px",
+                  color: "#718096",
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
                 {labelFor(key)}
               </p>
+
               {isNestedObject && !Array.isArray(item) ? (
-                <div style={{ marginTop: 8 }}>{renderObject(item, depth + 1)}</div>
+                <div style={{ marginTop: 8 }}>
+                  {renderObject(item, depth + 1)}
+                </div>
               ) : isComplexArray ? (
                 <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
                   {(item as any[]).map((entry, index) => (
-                    <div key={index} style={{ padding: 12, borderRadius: 10, background: "#fff", border: "1px solid #edf0f5" }}>
-                      <p style={{ margin: "0 0 8px", color: "#14344A", fontSize: 12, fontWeight: 700 }}>Item {index + 1}</p>
+                    <div
+                      key={index}
+                      style={{
+                        padding: 12,
+                        borderRadius: 10,
+                        background: "#fff",
+                        border: "1px solid #edf0f5",
+                      }}
+                    >
+                      <p
+                        style={{
+                          margin: "0 0 8px",
+                          color: "#14344A",
+                          fontSize: 12,
+                          fontWeight: 700,
+                        }}
+                      >
+                        Item {index + 1}
+                      </p>
+
                       {renderObject(entry, depth + 1)}
                     </div>
                   ))}
                 </div>
               ) : (
-                <p style={{ margin: 0, color: "#14344A", fontSize: 14, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+                <p
+                  style={{
+                    margin: 0,
+                    color: "#14344A",
+                    fontSize: 14,
+                    overflowWrap: "anywhere",
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
                   {formatValue(item)}
                 </p>
               )}
@@ -274,6 +970,7 @@ setTotalReviewCount(totalCount);
     boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
     marginBottom: 24,
   };
+
   const sectionTitleStyle: React.CSSProperties = {
     color: "#14344A",
     margin: "0 0 18px",
@@ -281,9 +978,74 @@ setTotalReviewCount(totalCount);
     fontSize: 20,
   };
 
+  const inputStyle: React.CSSProperties = {
+    width: "100%",
+    padding: "11px 13px",
+    border: "1px solid #dbe4ec",
+    borderRadius: 10,
+    outline: "none",
+    color: "#14344A",
+    background: "#fff",
+    fontSize: 14,
+    boxSizing: "border-box",
+  };
+
+  const fieldLabelStyle: React.CSSProperties = {
+    display: "block",
+    marginBottom: 7,
+    color: "#475569",
+    fontSize: 13,
+    fontWeight: 600,
+  };
+
+  const renderInput = (
+    label: string,
+    name: keyof RequesterForm,
+    type = "text"
+  ) => (
+    <div style={{ minWidth: 0 }}>
+      <label style={fieldLabelStyle}>{label}</label>
+      <input
+        type={type}
+        name={name}
+        value={formData[name]}
+        onChange={handleInputChange}
+        style={inputStyle}
+      />
+    </div>
+  );
+
+  const renderTextarea = (
+    label: string,
+    name: keyof RequesterForm,
+    rows = 3
+  ) => (
+    <div style={{ minWidth: 0 }}>
+      <label style={fieldLabelStyle}>{label}</label>
+      <textarea
+        name={name}
+        value={formData[name]}
+        onChange={handleInputChange}
+        rows={rows}
+        style={{
+          ...inputStyle,
+          resize: "vertical",
+          minHeight: 85,
+        }}
+      />
+    </div>
+  );
+
   if (loading) {
     return (
-      <div style={{ marginLeft: 260, marginTop: 80, display: "flex", justifyContent: "center" }}>
+      <div
+        style={{
+          marginLeft: 260,
+          marginTop: 80,
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
         <div className="spinner-border" />
       </div>
     );
@@ -291,250 +1053,633 @@ setTotalReviewCount(totalCount);
 
   if (!requester) {
     return (
-      <div style={{ marginLeft: 260, marginTop: 100, textAlign: "center" }}>
+      <div
+        style={{
+          marginLeft: 260,
+          marginTop: 100,
+          textAlign: "center",
+        }}
+      >
         <p>No Requester Found</p>
-        <button onClick={() => navigate("/users")} style={{ cursor: "pointer" }}>Back to Users</button>
+        <button
+          onClick={() => navigate("/users")}
+          style={{ cursor: "pointer" }}
+        >
+          Back to Users
+        </button>
       </div>
     );
   }
 
-  const fullName = [requester.firstName, requester.middleName, requester.lastName].filter(Boolean).join(" ");
-  const extraFields = { ...requester };
-  ["_id", "firstName", "middleName", "lastName", "email", "phone", "role", "isActive", "bio"].forEach((key) => delete (extraFields as any)[key]);
+  const fullName = [
+    requester.firstName,
+    requester.middleName,
+    requester.lastName,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <div style={{ marginLeft: 260, marginTop: 70, minHeight: "100vh", background: "#f5f7fb", padding: 30 }}>
+    <div
+      style={{
+        marginLeft: 260,
+        marginTop: 70,
+        minHeight: "100vh",
+        background: "#f5f7fb",
+        padding: 30,
+      }}
+    >
       <button
         onClick={() => navigate("/users")}
-          className="booking-back-btn "
+        className="booking-back-btn"
       >
         <ArrowLeft size={17} /> Back
       </button>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, 350px) minmax(0, 1fr)", gap: 25, marginBottom: 30  ,marginTop:"4px"}}>
-        <div style={{ background: "linear-gradient(to right, #FFFF6D, #8FDAFA)", borderRadius: 30, padding: "35px 25px", textAlign: "center", boxShadow: "0 10px 30px rgba(0,0,0,0.08)" , alignItems:"center",justifyItems:"center"}}>
-           <UserAvatar 
-  profileImage={
-    requester.profileImage ||
-    ""
-  }
-/>
-          <h2 style={{ color: "#14344A", fontWeight: 700, fontSize: 24, marginBottom: 10 }}>{fullName || "Requester"}</h2>
-          <p style={{ margin: 0, color: "#14344A", overflowWrap: "anywhere" }}>{requester.requestorInfo?.publicRequesterId || ""}</p>
-          <div style={{
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 7,
-  marginTop: 14,
-  flexWrap: "wrap"
-}}>
-  <FaStar color="#9A6700" />
-
-  {/* Average Rating */}
-  <span style={{ color: "#14344A", fontWeight: 700 }}>
-    {Number(
-      reviewSummary?.averageRating ??
-      requester.requestorInfo?.rating ??
-      requester.rating ??
-      0
-    ).toFixed(1)}
-  </span>
-
-  <span style={{ color: "#14344A" }}>Rating</span>
-
-  {/* Total Reviews */}
-  <button
-    type="button"
-    onClick={openRequesterReviews}
-    style={{
-      border: "none",
-      background: "transparent",
-      color: "#14344A",
-      fontWeight: 700,
-      textDecoration: "underline",
-      cursor: "pointer",
-      padding: 0
-    }}
-  >
-    {totalReviewCount ||
-      reviewSummary?.totalReviews ||
-      requester.requestorInfo?.totalReviews ||
-      requester.totalReviews ||
-      requester.reviewCount ||
-      0} Reviews
-  </button>
-</div>
-        </div>
-
+      {/* PROFILE HEADER */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(280px, 350px) minmax(0, 1fr)",
+          gap: 25,
+          marginBottom: 30,
+          marginTop: 4,
+        }}
+      >
+        <div
+          style={{
+            background: "linear-gradient(to right, #FFFF6D, #8FDAFA)",
+            borderRadius: 30,
+            padding: "35px 25px",
+            textAlign: "center",
+            boxShadow: "0 10px 30px rgba(0,0,0,0.08)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+          }}
+        >
+   {/* REQUESTER PROFILE PHOTO WITH EDIT ICON */}
 <div
   style={{
-    background: "#fff",
-    borderRadius: 28,
-    padding: 30,
-    boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
+    position: "relative",
+    width: 120,
+    height: 120,
   }}
 >
-  <h3
-    style={{
-      color: "#14344A",
-      marginBottom: 25,
-      fontWeight: 700,
-    }}
-  >
-    Requester Details
-  </h3>
-
   <div
     style={{
-      display: "grid",
-      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-      gap: "25px 30px",
+      width: 114,
+      height: 114,
+      borderRadius: "50%",
+      border: "4px solid #fff",
+      boxShadow: "0 5px 18px rgba(20,52,74,0.18)",
+      overflow: "hidden",
+      background: "#fff",
     }}
   >
-    {/* EMAIL */}
-    <div style={{ display: "flex", alignItems: "center", gap: 15, minWidth: 0 }}>
-      <div
-        style={{
-          width: 48,
-          height: 48,
-          flexShrink: 0,
-          borderRadius: "50%",
-          background: "rgba(143,218,250,0.2)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <FaEnvelope color="#14344A" size={18} />
-      </div>
-
-      <div style={{ minWidth: 0 }}>
-        <p style={{ margin: 0, color: "#777", fontSize: 13 }}>
-          Email Address
-        </p>
-        <h6
-          style={{
-            margin: 0,
-            color: "#14344A",
-            marginTop: 4,
-            overflowWrap: "anywhere",
-          }}
-        >
-          {requester.email || "N/A"}
-        </h6>
-      </div>
-    </div>
-
-    {/* PHONE */}
-    <div style={{ display: "flex", alignItems: "center", gap: 15, minWidth: 0 }}>
-      <div
-        style={{
-          width: 48,
-          height: 48,
-          flexShrink: 0,
-          borderRadius: "50%",
-          background: "rgba(143,218,250,0.2)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <FaPhone color="#14344A" size={18} />
-      </div>
-
-      <div style={{ minWidth: 0 }}>
-        <p style={{ margin: 0, color: "#777", fontSize: 13 }}>
-          Phone Number
-        </p>
-        <h6 style={{ margin: 0, color: "#14344A", marginTop: 4 }}>
-          {requester.phone || "N/A"}
-        </h6>
-      </div>
-    </div>
-
-    {/* DATE OF BIRTH */}
-    <div style={{ display: "flex", alignItems: "center", gap: 15, minWidth: 0 }}>
-      <div
-        style={{
-          width: 48,
-          height: 48,
-          flexShrink: 0,
-          borderRadius: "50%",
-          background: "rgba(143,218,250,0.2)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "#14344A",
-          fontSize: 18,
-          fontWeight: 700,
-        }}
-      >
-    <CalendarDays size={20} color="#14344A" />
-      </div>
-
-      <div style={{ minWidth: 0 }}>
-        <p style={{ margin: 0, color: "#777", fontSize: 13 }}>
-          Date of Birth
-        </p>
-        <h6 style={{ margin: 0, color: "#14344A", marginTop: 4 }}>
-          {requester.dateOfBirth
-            ? new Date(requester.dateOfBirth).toLocaleDateString("en-US", {
-                month: "short",
-                day: "2-digit",
-                year: "numeric",
-              })
-            : "N/A"}
-        </h6>
-      </div>
-    </div>
-
-    {/* ACTIVE STATUS */}
-    <div style={{ display: "flex", alignItems: "center", gap: 15, minWidth: 0 }}>
-      <div
-        style={{
-          width: 48,
-          height: 48,
-          flexShrink: 0,
-          borderRadius: "50%",
-          background: requester.isActive
-            ? "rgba(0,200,83,0.15)"
-            : "rgba(255,0,0,0.12)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <FaCheckCircle
-          color={requester.isActive ? "green" : "red"}
-          size={18}
-        />
-      </div>
-
-      <div>
-        <p style={{ margin: 0, color: "#777", fontSize: 13 }}>
-          Active Status
-        </p>
-        <h6
-          style={{
-            margin: 0,
-            marginTop: 4,
-            color: requester.isActive ? "green" : "red",
-          }}
-        >
-          {requester.isActive ? "Active" : "Deactive"}
-        </h6>
-      </div>
-    </div>
+    <UserAvatar
+      key={photoPreview || requester.profileImage || "default"}
+      profileImage={photoPreview || requester.profileImage || ""}
+    />
   </div>
+
+  {/* EDIT ICON */}
+  <label
+    title="Change Profile Photo"
+    style={{
+      position: "absolute",
+      right: 2,
+      bottom: 5,
+      width: 34,
+      height: 34,
+      borderRadius: "50%",
+      background: "#14344A",
+      color: "#fff",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      border: "3px solid #fff",
+      cursor: photoUploading ? "not-allowed" : "pointer",
+      opacity: photoUploading ? 0.6 : 1,
+      boxShadow: "0 3px 8px rgba(0,0,0,0.2)",
+    }}
+  >
+    {photoUploading ? (
+      <span style={{ fontSize: 10 }}>...</span>
+    ) : (
+      <Pencil size={16} />
+    )}
+
+    <input
+      type="file"
+      accept="image/jpeg,image/jpg,image/png"
+      onChange={handleProfilePhotoUpload}
+      disabled={photoUploading}
+      style={{ display: "none" }}
+    />
+  </label>
 </div>
 
+          <h2
+            style={{
+              color: "#14344A",
+              fontWeight: 700,
+              fontSize: 24,
+              marginBottom: 10,
+              marginTop: 15,
+            }}
+          >
+            {fullName || "Requester"}
+          </h2>
+
+          <p
+            style={{
+              margin: 0,
+              color: "#14344A",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {requester.requestorInfo?.publicRequesterId || ""}
+          </p>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 7,
+              marginTop: 14,
+              flexWrap: "wrap",
+            }}
+          >
+            <FaStar color="#9A6700" />
+
+            <span style={{ color: "#14344A", fontWeight: 700 }}>
+              {Number(
+                reviewSummary?.averageRating ??
+                  requester.requestorInfo?.rating ??
+                  requester.rating ??
+                  0
+              ).toFixed(1)}
+            </span>
+
+            <span style={{ color: "#14344A" }}>Rating</span>
+
+            <button
+              type="button"
+              onClick={openRequesterReviews}
+              style={{
+                border: "none",
+                background: "transparent",
+                color: "#14344A",
+                fontWeight: 700,
+                textDecoration: "underline",
+                cursor: "pointer",
+                padding: 0,
+              }}
+            >
+              {totalReviewCount ||
+                reviewSummary?.totalReviews ||
+                requester.requestorInfo?.totalReviews ||
+                requester.totalReviews ||
+                requester.reviewCount ||
+                0}{" "}
+              Reviews
+            </button>
+          </div>
+        </div>
+
+        {/* REQUESTER DETAILS */}
+        <div
+          style={{
+            background: "#fff",
+            borderRadius: 28,
+            padding: 30,
+            boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
+          }}
+        >
+          <h3
+            style={{
+              color: "#14344A",
+              marginBottom: 25,
+              fontWeight: 700,
+            }}
+          >
+            Requester Details
+          </h3>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gap: "25px 30px",
+            }}
+          >
+            {/* EMAIL */}
+            <div style={{ display: "flex", alignItems: "center", gap: 15, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  flexShrink: 0,
+                  borderRadius: "50%",
+                  background: "rgba(143,218,250,0.2)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <FaEnvelope color="#14344A" size={18} />
+              </div>
+
+              <div style={{ minWidth: 0 }}>
+                <p style={{ margin: 0, color: "#777", fontSize: 13 }}>
+                  Email Address
+                </p>
+                <h6 style={{ margin: 0, color: "#14344A", marginTop: 4, overflowWrap: "anywhere" }}>
+                  {requester.email || "N/A"}
+                </h6>
+              </div>
+            </div>
+
+            {/* PHONE */}
+            <div style={{ display: "flex", alignItems: "center", gap: 15, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  flexShrink: 0,
+                  borderRadius: "50%",
+                  background: "rgba(143,218,250,0.2)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <FaPhone color="#14344A" size={18} />
+              </div>
+
+              <div style={{ minWidth: 0 }}>
+                <p style={{ margin: 0, color: "#777", fontSize: 13 }}>
+                  Phone Number
+                </p>
+                <h6 style={{ margin: 0, color: "#14344A", marginTop: 4 }}>
+                  {requester.phone || "N/A"}
+                </h6>
+              </div>
+            </div>
+
+            {/* DOB */}
+            <div style={{ display: "flex", alignItems: "center", gap: 15, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  flexShrink: 0,
+                  borderRadius: "50%",
+                  background: "rgba(143,218,250,0.2)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <CalendarDays size={20} color="#14344A" />
+              </div>
+
+              <div style={{ minWidth: 0 }}>
+                <p style={{ margin: 0, color: "#777", fontSize: 13 }}>
+                  Date of Birth
+                </p>
+                <h6 style={{ margin: 0, color: "#14344A", marginTop: 4 }}>
+                  {requester.dateOfBirth
+                    ? new Date(requester.dateOfBirth).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "2-digit",
+                        year: "numeric",
+                      })
+                    : "N/A"}
+                </h6>
+              </div>
+            </div>
+
+            {/* ACTIVE STATUS */}
+            <div style={{ display: "flex", alignItems: "center", gap: 15, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  flexShrink: 0,
+                  borderRadius: "50%",
+                  background: requester.isActive
+                    ? "rgba(0,200,83,0.15)"
+                    : "rgba(255,0,0,0.12)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <FaCheckCircle
+                  color={requester.isActive ? "green" : "red"}
+                  size={18}
+                />
+              </div>
+
+              <div>
+                <p style={{ margin: 0, color: "#777", fontSize: 13 }}>
+                  Active Status
+                </p>
+                <h6
+                  style={{
+                    margin: 0,
+                    marginTop: 4,
+                    color: requester.isActive ? "green" : "red",
+                  }}
+                >
+                  {requester.isActive ? "Active" : "Deactive"}
+                </h6>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-  
+      {/* EDIT PROFILE BUTTON */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          marginBottom: 22,
+        }}
+      >
+        {!isEditing ? (
+          <button
+            type="button"
+            onClick={handleEditProfile}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              padding: "12px 22px",
+              border: "none",
+              borderRadius: 12,
+              background: "linear-gradient(110deg, #FFFF6D, #8FDAFA)",
+              color: "#14344A",
+              fontWeight: 700,
+              cursor: "pointer",
+              boxShadow: "0 4px 12px rgba(20,52,74,0.12)",
+            }}
+          >
+            <Pencil size={17} />
+            Edit Profile
+          </button>
+        ) : (
+          <div style={{ display: "flex", gap: 10 }}>
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              disabled={saving}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "11px 19px",
+                border: "1px solid #cbd5e1",
+                borderRadius: 10,
+                background: "#fff",
+                color: "#475569",
+                cursor: saving ? "not-allowed" : "pointer",
+                fontWeight: 600,
+              }}
+            >
+              <X size={17} />
+              Cancel
+            </button>
 
+            <button
+              type="submit"
+              form="requester-profile-form"
+              disabled={saving}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "11px 20px",
+                border: "none",
+                borderRadius: 10,
+                background: "#14344A",
+                color: "#fff",
+                cursor: saving ? "not-allowed" : "pointer",
+                fontWeight: 700,
+                opacity: saving ? 0.7 : 1,
+              }}
+            >
+              <Save size={17} />
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* EDIT FORM */}
+      {isEditing && (
+        <form
+          id="requester-profile-form"
+          onSubmit={handleSaveProfile}
+          style={{
+            ...sectionStyle,
+            border: "1px solid #dbeafe",
+          }}
+        >
+          <h3 style={sectionTitleStyle}>Edit Requester Profile</h3>
+
+          {formError && (
+            <div
+              style={{
+                padding: 13,
+                marginBottom: 20,
+                borderRadius: 10,
+                color: "#b91c1c",
+                background: "#fef2f2",
+                border: "1px solid #fecaca",
+                fontSize: 14,
+              }}
+            >
+              {formError}
+            </div>
+          )}
+
+          {/* BASIC INFORMATION */}
+          <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
+            Basic Information
+          </h4>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: 18,
+              marginBottom: 28,
+            }}
+          >
+            {renderInput("First Name", "firstName")}
+            {renderInput("Middle Name", "middleName")}
+            {renderInput("Last Name", "lastName")}
+            {renderInput("Email Address", "email", "email")}
+            {renderInput("Phone Number", "phone", "tel")}
+
+            <div>
+              <label style={fieldLabelStyle}>Gender</label>
+              <select
+                name="gender"
+                value={formData.gender}
+                onChange={handleInputChange}
+                style={inputStyle}
+              >
+                <option value="">Select Gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+
+            {renderInput("Date of Birth", "dateOfBirth", "date")}
+         
+          </div>
+
+          {/* ADDRESS */}
+          <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
+            Address Information
+          </h4>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: 18,
+              marginBottom: 28,
+            }}
+          >
+            {renderInput("Street", "street")}
+            {renderInput("Apartment / Suite", "aptSuite")}
+            {renderInput("City", "city")}
+            {renderInput("State", "state")}
+            {renderInput("ZIP Code", "zipCode")}
+            {renderInput("Country", "country")}
+          </div>
+
+          {/* REQUESTER INFORMATION */}
+          <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
+            Requester Information
+          </h4>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: 18,
+              marginBottom: 28,
+            }}
+          >
+            {renderInput("Username", "username")}
+            {renderInput("Display Name", "displayName")}
+            {renderInput("Occupation", "occupation")}
+            {renderTextarea("About You", "aboutYou")}
+            {renderTextarea("Medical Note", "medicalNote")}
+            {renderTextarea("Allergies", "allergies")}
+         
+          </div>
+
+{/* BASIC CARE INFORMATION */}
+<div
+  style={{
+    marginBottom: 28,
+    padding: 20,
+    border: "1px solid #e2e8f0",
+    borderRadius: 16,
+    background: "#fbfdff",
+  }}
+>
+  <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
+    Basic Care Information
+  </h4>
+
+  {renderStructuredEditor(
+    "basicCareInformation",
+    formData.basicCareInformation
+  )}
+</div>
+
+{/* HOME SERVICES */}
+<div
+  style={{
+    marginBottom: 28,
+    padding: 20,
+    border: "1px solid #e2e8f0",
+    borderRadius: 16,
+    background: "#fbfdff",
+  }}
+>
+  <h4 style={{ color: "#14344A", marginBottom: 8, fontWeight: 700 }}>
+    Home Services
+  </h4>
+
+  <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
+    Review and edit the selected services and their sub-services.
+  </p>
+
+  {formData.requestorHomeServices.length > 0 ? (
+    renderStructuredEditor(
+      "requestorHomeServices",
+      formData.requestorHomeServices
+    )
+  ) : (
+    <p style={{ color: "#94a3b8" }}>
+      No home services available.
+    </p>
+  )}
+</div>
+
+{/* CARE PREFERENCES */}
+<div
+  style={{
+    marginBottom: 10,
+    padding: 20,
+    border: "1px solid #e2e8f0",
+    borderRadius: 16,
+    background: "#fbfdff",
+  }}
+>
+  <h4 style={{ color: "#14344A", marginBottom: 8, fontWeight: 700 }}>
+    Care Preferences
+  </h4>
+
+  <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
+    Review and edit care plans, selected services, care needs and schedules.
+  </p>
+
+  {formData.requestorCarePreferences.length > 0 ? (
+    renderStructuredEditor(
+      "requestorCarePreferences",
+      formData.requestorCarePreferences
+    )
+  ) : (
+    <p style={{ color: "#94a3b8" }}>
+      No care preferences available.
+    </p>
+  )}
+</div>
+
+
+         
+
+         
+        </form>
+      )}
+
+      {/* PERSONAL & ACCOUNT INFORMATION */}
       <div style={sectionStyle}>
         <h3 style={sectionTitleStyle}>Personal & Account Information</h3>
+
         {renderObject({
           address: requester.address,
           location: requester.location,
@@ -544,114 +1689,460 @@ setTotalReviewCount(totalCount);
           createdAt: requester.createdAt,
           updatedAt: requester.updatedAt,
           lastLogin: requester.lastLogin,
-         
         })}
       </div>
 
-      {requester.requestorInfo && (
-        <div style={sectionStyle}  className="requester-div" >
-          <h3 style={sectionTitleStyle}>Requester Information</h3>
-          {renderObject(requester.requestorInfo)}
-        </div>
-      )}
-
-
-   {requester.paymentMethods && (
-        <div style={sectionStyle}  className="payment-div" >
-          <h3 style={sectionTitleStyle}>payments methods</h3>
-          {renderObject(requester.paymentMethods)}
-        </div>
-      )}
-   
-
-    
-
      
+{/* REQUESTER INFORMATION */}
+{requester.requestorInfo && (
+  <div style={sectionStyle} className="requester-div">
+    <h3 style={sectionTitleStyle}>Requester Information</h3>
+    {renderObject({
+      ...requester.requestorInfo,
+      basicCareInformation: undefined,
+    })}
+  </div>
+)}
 
-   
+{/* BASIC CARE INFORMATION */}
+<div style={sectionStyle}>
+  <h3 style={sectionTitleStyle}>Basic Care Information</h3>
 
+  {(() => {
+    const basicCare =
+      requester?.requestorInfo?.basicCareInformation ||
+      requester?.basicCareInformation;
+
+    return basicCare &&
+      typeof basicCare === "object" &&
+      Object.keys(basicCare).length > 0
+      ? renderObject(basicCare)
+      : <p style={{ color: "#94a3b8" }}>No basic care information available.</p>;
+  })()}
+</div>
+
+{/* HOME SERVICES */}
+<div style={sectionStyle}>
+  <h3 style={sectionTitleStyle}>Home Services</h3>
+
+  {(() => {
+    const services =
+      requester?.requestorHomeServices ||
+      requester?.requestorInfo?.requestorHomeServices ||
+      [];
+
+    return Array.isArray(services) && services.length > 0 ? (
+      <div style={{ display: "grid", gap: 14 }}>
+        {services.map((service: any, index: number) => (
+          <div
+            key={service?._id || service?.serviceId || index}
+            style={{
+              padding: 16,
+              border: "1px solid #e8edf3",
+              borderRadius: 12,
+              background: "#fbfcfe",
+            }}
+          >
+            <h4 style={{ color: "#14344A", fontWeight: 700, marginBottom: 12 }}>
+              {service?.name || `Service ${index + 1}`}
+            </h4>
+            {renderObject(service)}
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p style={{ color: "#94a3b8" }}>No home services available.</p>
+    );
+  })()}
+</div>
+
+{/* CARE PREFERENCES */}
+<div style={sectionStyle}>
+  <h3 style={sectionTitleStyle}>Care Preferences</h3>
+
+  {(() => {
+    const preferences =
+      requester?.requestorCarePreferences ||
+      requester?.requestorInfo?.requestorCarePreferences ||
+      [];
+
+    return Array.isArray(preferences) && preferences.length > 0 ? (
+      <div style={{ display: "grid", gap: 16 }}>
+        {preferences.map((plan: any, index: number) => (
+          <div
+            key={plan?._id || plan?.id || index}
+            style={{
+              padding: 18,
+              border: "1px solid #e8edf3",
+              borderRadius: 14,
+              background: "#fbfcfe",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 10,
+                marginBottom: 14,
+                flexWrap: "wrap",
+              }}
+            >
+              <h4 style={{ color: "#14344A", fontWeight: 700, margin: 0 }}>
+                {plan?.name || `Care Plan ${index + 1}`}
+              </h4>
+
+              <span
+                style={{
+                  padding: "5px 12px",
+                  borderRadius: 20,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  background: plan?.selected ? "#dcfce7" : "#f1f5f9",
+                  color: plan?.selected ? "#166534" : "#64748b",
+                }}
+              >
+                {plan?.selected ? "Selected Plan" : "Not Selected"}
+              </span>
+            </div>
+
+            {renderObject(plan)}
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p style={{ color: "#94a3b8" }}>No care preferences available.</p>
+    );
+  })()}
+</div>
+
+      
+
+      {/* REVIEWS MODAL */}
       {showReviews && (
         <div
           role="presentation"
           onClick={closeRequesterReviews}
-          style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(15,23,42,0.58)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(15,23,42,0.58)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 18,
+          }}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="requester-reviews-title"
             onClick={(event) => event.stopPropagation()}
-            style={{ width: "100%", maxWidth: 760, maxHeight: "88vh", overflow: "hidden", background: "#fff", borderRadius: 20, boxShadow: "0 24px 70px rgba(0,0,0,0.25)", display: "flex", flexDirection: "column" }}
+            style={{
+              width: "100%",
+              maxWidth: 760,
+              maxHeight: "88vh",
+              overflow: "hidden",
+              background: "#fff",
+              borderRadius: 20,
+              boxShadow: "0 24px 70px rgba(0,0,0,0.25)",
+              display: "flex",
+              flexDirection: "column",
+            }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, padding: "20px 24px", borderBottom: "1px solid #e8edf3", background: "linear-gradient(110deg, #f3fbff, #fffde7)" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 16,
+                padding: "20px 24px",
+                borderBottom: "1px solid #e8edf3",
+                background: "linear-gradient(110deg, #f3fbff, #fffde7)",
+              }}
+            >
               <div>
-                <h3 id="requester-reviews-title" style={{ margin: 0, color: "#14344A", fontSize: 21, fontWeight: 800 }}>Requester Reviews</h3>
-                <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>Reviews received by {fullName || "this requester"}</p>
+                <h3
+                  id="requester-reviews-title"
+                  style={{
+                    margin: 0,
+                    color: "#14344A",
+                    fontSize: 21,
+                    fontWeight: 800,
+                  }}
+                >
+                  Requester Reviews
+                </h3>
+
+                <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>
+                  Reviews received by {fullName || "this requester"}
+                </p>
               </div>
-              <button type="button" onClick={closeRequesterReviews} aria-label="Close reviews" style={{ width: 38, height: 38, border: "1px solid #dbe4ec", borderRadius: 10, background: "#fff", color: "#14344A", display: "grid", placeItems: "center", cursor: "pointer", flexShrink: 0 }}>
+
+              <button
+                type="button"
+                onClick={closeRequesterReviews}
+                aria-label="Close reviews"
+                style={{
+                  width: 38,
+                  height: 38,
+                  border: "1px solid #dbe4ec",
+                  borderRadius: 10,
+                  background: "#fff",
+                  color: "#14344A",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
                 <FaTimes />
               </button>
             </div>
 
             <div style={{ padding: 24, overflowY: "auto", minHeight: 220 }}>
               {reviewSummary && (
-                <div style={{ display: "flex", alignItems: "center", gap: 12, padding: 15, marginBottom: 18, borderRadius: 14, background: "#f5f9fc", border: "1px solid #e5edf4" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    padding: 15,
+                    marginBottom: 18,
+                    borderRadius: 14,
+                    background: "#f5f9fc",
+                    border: "1px solid #e5edf4",
+                  }}
+                >
                   <FaStar color="#d69e00" size={24} />
+
                   <div>
-                    <div style={{ color: "#14344A", fontWeight: 800, fontSize: 20 }}>{Number(reviewSummary.averageRating || 0).toFixed(1)} / 5</div>
-                    <div style={{ color: "#64748b", fontSize: 13 }}>{reviewSummary.totalReviews ?? 0} total reviews</div>
+                    <div style={{ color: "#14344A", fontWeight: 800, fontSize: 20 }}>
+                      {Number(reviewSummary.averageRating || 0).toFixed(1)} / 5
+                    </div>
+
+                    <div style={{ color: "#64748b", fontSize: 13 }}>
+                      {reviewSummary.totalReviews ?? 0} total reviews
+                    </div>
                   </div>
                 </div>
               )}
 
               {reviewsLoading ? (
-                <div style={{ minHeight: 180, display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", gap: 10 }}>
-                  <div className="spinner-border" /><span>Loading reviews...</span>
+                <div
+                  style={{
+                    minHeight: 180,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#64748b",
+                    gap: 10,
+                  }}
+                >
+                  <div className="spinner-border" />
+                  <span>Loading reviews...</span>
                 </div>
               ) : reviewsError ? (
-                <div style={{ padding: 18, borderRadius: 12, background: "#fff1f2", color: "#be123c", textAlign: "center" }}>
+                <div
+                  style={{
+                    padding: 18,
+                    borderRadius: 12,
+                    background: "#fff1f2",
+                    color: "#be123c",
+                    textAlign: "center",
+                  }}
+                >
                   {reviewsError}
+
                   <div style={{ marginTop: 12 }}>
-                    <button type="button" onClick={() => fetchRequesterReviews(reviewPage)} style={{ border: "none", borderRadius: 8, padding: "9px 15px", background: "#14344A", color: "#fff", cursor: "pointer" }}>Try Again</button>
+                    <button
+                      type="button"
+                      onClick={() => fetchRequesterReviews(reviewPage)}
+                      style={{
+                        border: "none",
+                        borderRadius: 8,
+                        padding: "9px 15px",
+                        background: "#14344A",
+                        color: "#fff",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Try Again
+                    </button>
                   </div>
                 </div>
               ) : reviews.length === 0 ? (
-                <div style={{ padding: "48px 16px", textAlign: "center", color: "#64748b" }}>
+                <div
+                  style={{
+                    padding: "48px 16px",
+                    textAlign: "center",
+                    color: "#64748b",
+                  }}
+                >
                   <FaStar size={28} color="#cbd5e1" />
-                  <p style={{ margin: "12px 0 0", fontWeight: 600 }}>No reviews found for this requester.</p>
+
+                  <p style={{ margin: "12px 0 0", fontWeight: 600 }}>
+                    No reviews found for this requester.
+                  </p>
                 </div>
               ) : (
                 <div style={{ display: "grid", gap: 14 }}>
                   {reviews.map((review: any, index: number) => {
-                    const reviewer = review.reviewer || review.reviewedBy || review.user || {};
-                    const reviewerName = [reviewer.firstName, reviewer.middleName, reviewer.lastName].filter(Boolean).join(" ") || reviewer.name || review.reviewerName || "Anonymous";
-                    const rating = Math.max(0, Math.min(5, Number(review.rating || 0)));
+                    const reviewer =
+                      review.reviewer ||
+                      review.reviewedBy ||
+                      review.user ||
+                      {};
+
+                    const reviewerName =
+                      [
+                        reviewer.firstName,
+                        reviewer.middleName,
+                        reviewer.lastName,
+                      ]
+                        .filter(Boolean)
+                        .join(" ") ||
+                      reviewer.name ||
+                      review.reviewerName ||
+                      "Anonymous";
+
+                    const rating = Math.max(
+                      0,
+                      Math.min(5, Number(review.rating || 0))
+                    );
+
                     return (
-                      <div key={review._id || review.id || `${reviewPage}-${index}`} style={{ border: "1px solid #e5edf4", borderRadius: 14, padding: 17, background: "#fff" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+                      <div
+                        key={review._id || review.id || `${reviewPage}-${index}`}
+                        style={{
+                          border: "1px solid #e5edf4",
+                          borderRadius: 14,
+                          padding: 17,
+                          background: "#fff",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "flex-start",
+                            gap: 12,
+                            flexWrap: "wrap",
+                          }}
+                        >
                           <div>
-                            <div style={{ color: "#14344A", fontWeight: 800 }}>{reviewerName}</div>
-                            {reviewer.email && <div style={{ color: "#64748b", fontSize: 12, marginTop: 3 }}>{reviewer.email}</div>}
-                          </div>
-                          <div style={{ textAlign: "right" }}>
-                            <div style={{ display: "flex", gap: 3, justifyContent: "flex-end" }}>
-                              {[1, 2, 3, 4, 5].map((star) => <FaStar key={star} color={star <= rating ? "#eab308" : "#dbe2ea"} size={15} />)}
+                            <div style={{ color: "#14344A", fontWeight: 800 }}>
+                              {reviewerName}
                             </div>
-                            <div style={{ color: "#64748b", fontSize: 12, marginTop: 5 }}>{formatReviewDate(review.createdAt || review.updatedAt)}</div>
+
+                            {reviewer.email && (
+                              <div
+                                style={{
+                                  color: "#64748b",
+                                  fontSize: 12,
+                                  marginTop: 3,
+                                }}
+                              >
+                                {reviewer.email}
+                              </div>
+                            )}
+                          </div>
+
+                          <div style={{ textAlign: "right" }}>
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: 3,
+                                justifyContent: "flex-end",
+                              }}
+                            >
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <FaStar
+                                  key={star}
+                                  color={star <= rating ? "#eab308" : "#dbe2ea"}
+                                  size={15}
+                                />
+                              ))}
+                            </div>
+
+                            <div
+                              style={{
+                                color: "#64748b",
+                                fontSize: 12,
+                                marginTop: 5,
+                              }}
+                            >
+                              {formatReviewDate(review.createdAt || review.updatedAt)}
+                            </div>
                           </div>
                         </div>
-                        <p style={{ margin: "14px 0 0", color: "#334155", fontSize: 14, lineHeight: 1.65, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                          {review.comment || review.review || "No written comment provided."}
+
+                        <p
+                          style={{
+                            margin: "14px 0 0",
+                            color: "#334155",
+                            fontSize: 14,
+                            lineHeight: 1.65,
+                            whiteSpace: "pre-wrap",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {review.comment ||
+                            review.review ||
+                            "No written comment provided."}
                         </p>
+
                         {review.booking && (
-                          <div style={{ marginTop: 12, padding: "9px 11px", borderRadius: 9, background: "#f8fafc", color: "#475569", fontSize: 12 }}>
-                            <strong>Booking:</strong> {typeof review.booking === "object" ? (review.booking.bookingId || review.booking._id || "Booking details available") : review.booking}
+                          <div
+                            style={{
+                              marginTop: 12,
+                              padding: "9px 11px",
+                              borderRadius: 9,
+                              background: "#f8fafc",
+                              color: "#475569",
+                              fontSize: 12,
+                            }}
+                          >
+                            <strong>Booking:</strong>{" "}
+                            {typeof review.booking === "object"
+                              ? review.booking.bookingId ||
+                                review.booking._id ||
+                                "Booking details available"
+                              : review.booking}
                           </div>
                         )}
+
                         {review.response?.comment && (
-                          <div style={{ marginTop: 13, borderLeft: "3px solid #8FDAFA", padding: "9px 12px", background: "#f5fbff", borderRadius: "0 9px 9px 0" }}>
-                            <div style={{ color: "#14344A", fontWeight: 700, fontSize: 12, marginBottom: 5 }}>Response</div>
-                            <div style={{ color: "#475569", fontSize: 13, lineHeight: 1.5 }}>{review.response.comment}</div>
+                          <div
+                            style={{
+                              marginTop: 13,
+                              borderLeft: "3px solid #8FDAFA",
+                              padding: "9px 12px",
+                              background: "#f5fbff",
+                              borderRadius: "0 9px 9px 0",
+                            }}
+                          >
+                            <div
+                              style={{
+                                color: "#14344A",
+                                fontWeight: 700,
+                                fontSize: 12,
+                                marginBottom: 5,
+                              }}
+                            >
+                              Response
+                            </div>
+
+                            <div
+                              style={{
+                                color: "#475569",
+                                fontSize: 13,
+                                lineHeight: 1.5,
+                              }}
+                            >
+                              {review.response.comment}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -661,17 +2152,64 @@ setTotalReviewCount(totalCount);
               )}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "15px 24px", borderTop: "1px solid #e8edf3" }}>
-              <span style={{ color: "#64748b", fontSize: 13 }}>Page {reviewPage}</span>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 12,
+                padding: "15px 24px",
+                borderTop: "1px solid #e8edf3",
+              }}
+            >
+              <span style={{ color: "#64748b", fontSize: 13 }}>
+                Page {reviewPage}
+              </span>
+
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" disabled={reviewPage <= 1 || reviewsLoading} onClick={() => fetchRequesterReviews(reviewPage - 1)} style={{ padding: "9px 14px", borderRadius: 9, border: "1px solid #dbe4ec", background: reviewPage <= 1 ? "#f1f5f9" : "#fff", color: "#14344A", cursor: reviewPage <= 1 || reviewsLoading ? "not-allowed" : "pointer", opacity: reviewPage <= 1 ? 0.55 : 1 }}>Previous</button>
-                <button type="button" disabled={!hasNextReviewPage || reviewsLoading} onClick={() => fetchRequesterReviews(reviewPage + 1)} style={{ padding: "9px 14px", borderRadius: 9, border: "1px solid #14344A", background: !hasNextReviewPage ? "#e2e8f0" : "#14344A", color: !hasNextReviewPage ? "#64748b" : "#fff", cursor: !hasNextReviewPage || reviewsLoading ? "not-allowed" : "pointer" }}>Next</button>
+                <button
+                  type="button"
+                  disabled={reviewPage <= 1 || reviewsLoading}
+                  onClick={() => fetchRequesterReviews(reviewPage - 1)}
+                  style={{
+                    padding: "9px 14px",
+                    borderRadius: 9,
+                    border: "1px solid #dbe4ec",
+                    background: reviewPage <= 1 ? "#f1f5f9" : "#fff",
+                    color: "#14344A",
+                    cursor:
+                      reviewPage <= 1 || reviewsLoading
+                        ? "not-allowed"
+                        : "pointer",
+                    opacity: reviewPage <= 1 ? 0.55 : 1,
+                  }}
+                >
+                  Previous
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!hasNextReviewPage || reviewsLoading}
+                  onClick={() => fetchRequesterReviews(reviewPage + 1)}
+                  style={{
+                    padding: "9px 14px",
+                    borderRadius: 9,
+                    border: "1px solid #14344A",
+                    background: !hasNextReviewPage ? "#e2e8f0" : "#14344A",
+                    color: !hasNextReviewPage ? "#64748b" : "#fff",
+                    cursor:
+                      !hasNextReviewPage || reviewsLoading
+                        ? "not-allowed"
+                        : "pointer",
+                  }}
+                >
+                  Next
+                </button>
               </div>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 };
