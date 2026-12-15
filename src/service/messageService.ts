@@ -207,9 +207,12 @@ export const getConversationParticipants = (
 
 
 export const getOtherParticipant = (
+  
   conversation: Conversation,
   userId?: string
 ): MessageUser | undefined => {
+
+
   if (!conversation?.participants?.length) {
     return undefined;
   }
@@ -220,7 +223,10 @@ export const getOtherParticipant = (
 
   return conversation.participants.find(
     (participant) => participant._id !== userId
+ 
   );
+
+  
 };
 
 

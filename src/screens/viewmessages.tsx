@@ -193,6 +193,19 @@ const handleExportAllChats = async () => {
     });
   };
 
+
+  const getProfileImageUrl = (profileImage?: string) => {
+  if (!profileImage) return "";
+
+  if (
+    profileImage.startsWith("http://") ||
+    profileImage.startsWith("https://")
+  ) {
+    return profileImage;
+  }
+
+  return `https://api.senioramerica.us${profileImage.startsWith("/") ? "" : "/"}${profileImage}`;
+};
   const getParticipants = (conversation: Conversation) => {
     return conversation.participants || [];
   };
@@ -585,32 +598,36 @@ const handleExportAllChats = async () => {
                           marginBottom: "8px",
                         }}
                       >
-                        {user.profileImage ? (
-                          <img
-                            src={user.profileImage}
-                            alt={getUserFullName(user)}
-                            style={{
-                              width: "34px",
-                              height: "34px",
-                              borderRadius: "50%",
-                              objectFit: "cover",
-                            }}
-                          />
-                        ) : (
-                          <div
-                            style={{
-                              width: "34px",
-                              height: "34px",
-                              borderRadius: "50%",
-                              background: "#e8eef3",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <User size={17} color="#14344A" />
-                          </div>
-                        )}
+                       {user.profileImage ? (
+  <img
+    src={getProfileImageUrl(user.profileImage)}
+    alt={getUserFullName(user)}
+    onError={(e) => {
+      e.currentTarget.style.display = "none";
+    }}
+    style={{
+      width: "55px",
+      height: "55px",
+      borderRadius: "50%",
+      objectFit: "cover",
+    }}
+    crossOrigin="anonymous"
+  />
+) : (
+  <div
+    style={{
+      width: "34px",
+      height: "34px",
+      borderRadius: "50%",
+      background: "#e8eef3",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+    }}
+  >
+    <User size={17} color="#14344A" />
+  </div>
+)}
 
                         <div>
                           <div

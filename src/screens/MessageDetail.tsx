@@ -241,6 +241,18 @@ const handleExportThisChat = async () => {
     });
   };
 
+   const getProfileImageUrl = (profileImage?: string) => {
+  if (!profileImage) return "";
+
+  if (
+    profileImage.startsWith("http://") ||
+    profileImage.startsWith("https://")
+  ) {
+    return profileImage;
+  }
+
+  return `https://api.senioramerica.us${profileImage.startsWith("/") ? "" : "/"}${profileImage}`;
+};
   const getMessageIcon = (messageType?: string) => {
     switch (messageType) {
       case "image":
@@ -532,20 +544,50 @@ const handleExportThisChat = async () => {
               }}
             >
               {/* ICON ONLY - NO PROFILE IMAGE */}
-              <div
-                style={{
-                  width: "44px",
-                  height: "44px",
-                  borderRadius: "50%",
-                  background: "#e8eef3",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                <User size={21} color="#14344A" />
-              </div>
+             <div
+  style={{
+    width: "44px",
+    height: "44px",
+    borderRadius: "50%",
+    background: "#e8eef3",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    overflow: "hidden",
+  }}
+>
+   {user.profileImage ? (
+    <img
+      src={getProfileImageUrl(user.profileImage)}
+      alt={getUserFullName(user)}
+      onError={(e) => {
+        e.currentTarget.style.display = "none";
+      }}
+      style={{
+        width: "55px",
+        height: "55px",
+        borderRadius: "50%",
+        objectFit: "cover",
+      }}
+      crossOrigin="anonymous"
+    />
+  ) : (
+    <div
+      style={{
+        width: "34px",
+        height: "34px",
+        borderRadius: "50%",
+        background: "#e8eef3",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <User size={17} color="#14344A" />
+    </div>
+  )}
+</div>
 
               <div style={{ minWidth: 0 }}>
                 <div
@@ -696,24 +738,42 @@ const handleExportThisChat = async () => {
                       }}
                     >
                       {/* SENDER ICON */}
-                      <div
-                        style={{
-                          width: "36px",
-                          height: "36px",
-                          minWidth: "36px",
-                          borderRadius: "50%",
-                          background: isCaregiver ? "#d9ecfb" : "#e8eef3",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          marginTop: "2px",
-                        }}
-                      >
-                        <User
-                          size={17}
-                          color={isCaregiver ? "#1769aa" : "#14344A"}
-                        />
-                      </div>
+                     <div
+  style={{
+    width: "36px",
+    height: "36px",
+    minWidth: "36px",
+    borderRadius: "50%",
+    background: isCaregiver ? "#d9ecfb" : "#e8eef3",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: "2px",
+    overflow: "hidden",
+  }}
+>
+  {sender?.profileImage ? (
+    <img
+     src={getProfileImageUrl(sender.profileImage)}
+      alt={senderName}
+      onError={(e) => {
+        e.currentTarget.style.display = "none";
+      }}
+      style={{
+        width: "100%",
+        height: "100%",
+        borderRadius: "50%",
+        objectFit: "cover",
+      }}
+      crossOrigin="anonymous"
+    />
+  ) : (
+    <User
+      size={17}
+      color={isCaregiver ? "#1769aa" : "#14344A"}
+    />
+  )}
+</div>
 
                       {/* MESSAGE CONTENT */}
                       <div

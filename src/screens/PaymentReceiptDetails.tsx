@@ -154,6 +154,7 @@ const getUserName = (user: any): string => {
   const fullName = [
     user.firstName,
     user.lastName,
+  
   ]
     .filter(Boolean)
     .join(" ")
@@ -165,6 +166,8 @@ const getUserName = (user: any): string => {
       : fullName || user.email || "—"
   );
 };
+
+
 
 /* =========================================
    TRANSACTION ID
@@ -650,9 +653,13 @@ const PaymentReceiptDetails: React.FC = () => {
               />
 
               <div className="payment-profile-strip">
-                <div className="payment-profile-avatar">
-                  <UserRound size={26} />
-                </div>
+               <div
+  className="payment-profile-avatar"
+ 
+>
+  <UserRound size={26} />
+  
+</div>
 
                 <div className="payment-profile-info">
                   <h4>{requesterName}</h4>
