@@ -35,6 +35,7 @@ import TransportationDistance from "../screens/TransportaionDistance";
 import StatusTemplates from "../screens/statustamplates";
 import LicenseManagement from "../screens/license";
 import CaregiverService from "../screens/CaregiverService";
+import CaregiverPayoutReceiptDetails from "../screens/caregiverReceiptdetail";
 const AppNavigator = () => {
   const { isLoading, isAuthenticated } = useAdminAuth();
 
@@ -104,6 +105,10 @@ const AppNavigator = () => {
           <Route
             path="/caregiver-services"
             element={<CaregiverService />}
+          />
+          <Route
+            path="/caregiver-payout-receipts/:id"
+            element={<CaregiverPayoutReceiptDetails />}
           />
           <Route
             path="/change-password"

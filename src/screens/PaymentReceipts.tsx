@@ -263,12 +263,15 @@ const PaymentReceipts: React.FC = () => {
     navigate(`/payment-receipts/${payment._id}`);
   };
 
-  // Separate caregiver payout detail page
-  const openCaregiverDetails = (
-    receipt: CaregiverPayoutReceipt
-  ) => {
-    navigate(`/caregiver-payout-receipts/${receipt._id}`);
-  };
+const openCaregiverDetails = (
+  receipt: CaregiverPayoutReceipt
+) => {
+  navigate(`/caregiver-payout-receipts/${receipt._id}`, {
+    state: {
+      receipt,
+    },
+  });
+};
 
   const handleRefresh = () => {
     if (activeTab === "requester") {

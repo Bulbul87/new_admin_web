@@ -45,6 +45,7 @@ import TransportationDistance from "./screens/TransportaionDistance";
 import StatusTemplates from "./screens/statustamplates";
 import LicenseManagement from "./screens/license";
 import CaregiverService from "./screens/CaregiverService";
+import CaregiverPayoutReceiptDetails from "./screens/caregiverReceiptdetail";
 
 function App() {
   return (
@@ -103,6 +104,11 @@ function App() {
               path="/payment-receipts/:id"
               element={<PaymentReceiptDetails />}
             />
+
+              <Route
+            path="/caregiver-payout-receipts/:id"
+            element={<CaregiverPayoutReceiptDetails />}
+          />
 
             <Route path="/setregulated-categories" element={<Setregulatedcategories />} />
             <Route path="/settransportation-distance" element={<TransportationDistance />} />
