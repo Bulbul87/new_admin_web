@@ -1,4 +1,3 @@
-
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
   "https://api.senioramerica.us/api";
@@ -66,6 +65,47 @@ export interface PaymentReceipt {
   receipt?: Record<string, unknown>;
   [key: string]: unknown;
 }
+
+
+export interface CaregiverPayoutReceipt {
+  _id: string;
+  sourceType: "booking" | "visit" | "tip";
+  payoutType: string;
+
+  caregiver: {
+    _id: string | null;
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+  };
+
+  booking: {
+    _id: string | null;
+    publicServiceId: string | null;
+    serviceName: string | null;
+  };
+
+  amount: number;
+  status: string;
+  paymentMethod: string | null;
+  destinationLabel: string | null;
+  transactionId: string | null;
+  withdrawalId: string | null;
+  paidAt: string | null;
+}
+
+export interface CaregiverPayoutListResponse {
+  receipts: CaregiverPayoutReceipt[];
+  pagination: {
+    currentPage: number;
+    totalPages: number;
+    totalReceipts: number;
+    limit: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+}
+
 
 export interface ReceiptFilters {
   page?: number;
@@ -232,4 +272,53 @@ export const paymentReceiptService = {
 
     return receipt as PaymentReceipt;
   },
+
+
+async getCaregiverPayoutReceipts(
+  filters: ReceiptFilters = {}
+): Promise<CaregiverPayoutListResponse> {
+  const page = filters.page ?? 1;
+  const limit = filters.limit ?? 20;
+
+  const params = new URLSearchParams();
+
+  params.set("page", String(page));
+  params.set("limit", String(limit));
+
+  if (filters.search?.trim()) {
+    params.set("search", filters.search.trim());
+  }
+
+  if (filters.startDate) {
+    params.set("startDate", filters.startDate);
+  }
+
+  if (filters.endDate) {
+    params.set("endDate", filters.endDate);
+  }
+
+  const response = await apiRequest<any>(
+    `/payments/admin/caregiver-payout-receipts?${params.toString()}`
+  );
+
+  const root = response?.data ?? response;
+
+  return {
+    receipts: Array.isArray(root?.receipts)
+      ? root.receipts
+      : [],
+
+    pagination: {
+      currentPage: Number(root?.pagination?.currentPage ?? page),
+      totalPages: Number(root?.pagination?.totalPages ?? 1),
+      totalReceipts: Number(root?.pagination?.totalReceipts ?? 0),
+      limit: Number(root?.pagination?.limit ?? limit),
+      hasNextPage: Boolean(root?.pagination?.hasNextPage),
+      hasPrevPage: Boolean(root?.pagination?.hasPrevPage),
+    },
+  };
+},
+
 };
+
+
