@@ -106,6 +106,14 @@ export interface AdminProfileAddress {
   [key: string]: any;
 }
 
+export interface PowerOfAttorney {
+  confirmed?: boolean;
+  confirmedAt?: string;
+  fileName?: string;
+  fileUrl?: string;
+  uploadedAt?: string;
+}
+
 export interface AdminRequesterProfile {
   _id: string;
   firstName?: string;
@@ -118,6 +126,7 @@ export interface AdminRequesterProfile {
   profileImage?: string;
   address?: AdminProfileAddress;
   requestorInfo?: Record<string, any>;
+  powerOfAttorney?: PowerOfAttorney;
   requestorHomeServices?: any[];
   requestorCarePreferences?: any[];
   [key: string]: any;
@@ -630,3 +639,5 @@ export const uploadAdminProfilePhoto = async (
 
   return result;
 };
+
+

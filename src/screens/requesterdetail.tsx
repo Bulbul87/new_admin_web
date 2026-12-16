@@ -9,7 +9,16 @@ import {
   FaStar,
   FaTimes,
 } from "react-icons/fa";
-import { ArrowLeft, CalendarDays, Pencil, Save, X } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Pencil,
+  Save,
+  X,
+  FileText,
+  Eye,
+  ExternalLink,
+} from "lucide-react";
 
 import {
   getAllUsers,
@@ -142,6 +151,18 @@ const toDateInput = (value: any): string => {
   return date.toISOString().split("T")[0];
 };
 
+
+const getDocumentUrl = (fileUrl?: string) => {
+  if (!fileUrl) return "";
+
+  if (fileUrl.startsWith("http")) {
+    return fileUrl;
+  }
+
+  return `https://api.senioramerica.us${
+    fileUrl.startsWith("/") ? "" : "/"
+  }${fileUrl}`;
+};
 
 const cloneData = <T,>(value: T): T => {
   if (value === null || value === undefined) return value;
@@ -1403,95 +1424,150 @@ const handleSaveProfile = async (event: React.FormEvent) => {
         </div>
       </div>
 
+     
       {/* EDIT PROFILE BUTTON */}
+<div
+  style={{
+    display: "flex",
+    justifyContent: "flex-end",
+    marginBottom: 22,
+  }}
+>
+  <button
+    type="button"
+    onClick={handleEditProfile}
+    style={{
+      display: "flex",
+      alignItems: "center",
+      gap: 9,
+      padding: "12px 22px",
+      border: "none",
+      borderRadius: 12,
+      background: "linear-gradient(110deg, #FFFF6D, #8FDAFA)",
+      color: "#14344A",
+      fontWeight: 700,
+      cursor: "pointer",
+      boxShadow: "0 4px 12px rgba(20,52,74,0.12)",
+    }}
+  >
+    <Pencil size={17} />
+    Edit Profile
+  </button>
+</div>
+
+     
+{/* EDIT PROFILE MODAL */}
+{isEditing && (
+  <div
+    onClick={() => {
+      if (!saving) handleCancelEdit();
+    }}
+    style={{
+      position: "fixed",
+      inset: 0,
+      zIndex: 10000,
+      background: "rgba(15, 23, 42, 0.65)",
+      backdropFilter: "blur(4px)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20,
+    }}
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-requester-title"
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        width: "100%",
+        maxWidth: 1050,
+        maxHeight: "90vh",
+        background: "#ffffff",
+        borderRadius: 20,
+        overflow: "hidden",
+        display: "flex",
+        flexDirection: "column",
+        boxShadow: "0 25px 70px rgba(0,0,0,0.3)",
+      }}
+    >
+      {/* MODAL HEADER */}
       <div
         style={{
+          padding: "20px 26px",
+          borderBottom: "1px solid #e8edf3",
           display: "flex",
-          justifyContent: "flex-end",
-          marginBottom: 22,
+          justifyContent: "space-between",
+          alignItems: "center",
+          background: "#ffffff",
+          flexShrink: 0,
         }}
       >
-        {!isEditing ? (
-          <button
-            type="button"
-            onClick={handleEditProfile}
+        <div>
+          <h3
+            id="edit-requester-title"
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 9,
-              padding: "12px 22px",
-              border: "none",
-              borderRadius: 12,
-              background: "linear-gradient(110deg, #FFFF6D, #8FDAFA)",
-              color: "#14344A",
-              fontWeight: 700,
-              cursor: "pointer",
-              boxShadow: "0 4px 12px rgba(20,52,74,0.12)",
+              ...sectionTitleStyle,
+              margin: 0,
             }}
           >
-            <Pencil size={17} />
-            Edit Profile
-          </button>
-        ) : (
-          <div style={{ display: "flex", gap: 10 }}>
-            <button
-              type="button"
-              onClick={handleCancelEdit}
-              disabled={saving}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "11px 19px",
-                border: "1px solid #cbd5e1",
-                borderRadius: 10,
-                background: "#fff",
-                color: "#475569",
-                cursor: saving ? "not-allowed" : "pointer",
-                fontWeight: 600,
-              }}
-            >
-              <X size={17} />
-              Cancel
-            </button>
+            Edit Requester Profile
+          </h3>
 
-            <button
-              type="submit"
-              form="requester-profile-form"
-              disabled={saving}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "11px 20px",
-                border: "none",
-                borderRadius: 10,
-                background: "#14344A",
-                color: "#fff",
-                cursor: saving ? "not-allowed" : "pointer",
-                fontWeight: 700,
-                opacity: saving ? 0.7 : 1,
-              }}
-            >
-              <Save size={17} />
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
-          </div>
-        )}
+          <p
+            style={{
+              color: "#64748b",
+              fontSize: 13,
+              margin: "5px 0 0",
+            }}
+          >
+            Update requester profile information
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCancelEdit}
+          disabled={saving}
+          style={{
+            width: 38,
+            height: 38,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            border: "none",
+            background: "#f1f5f9",
+            borderRadius: 9,
+            color: "#475569",
+            cursor: saving ? "not-allowed" : "pointer",
+          }}
+        >
+          <X size={20} />
+        </button>
       </div>
 
       {/* EDIT FORM */}
-      {isEditing && (
-        <form
-          id="requester-profile-form"
-          onSubmit={handleSaveProfile}
+      <form
+        id="requester-profile-form"
+        onSubmit={handleSaveProfile}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          flex: 1,
+          minHeight: 0,
+          overflow: "hidden",
+        }}
+      >
+        {/* FORM SCROLL AREA */}
+        <div
           style={{
-            ...sectionStyle,
-            border: "1px solid #dbeafe",
+            padding: 26,
+            overflowY: "auto",
+            flex: 1,
+            minHeight: 0,
           }}
         >
-          <h3 style={sectionTitleStyle}>Edit Requester Profile</h3>
-
+          {/* ERROR MESSAGE */}
           {formError && (
             <div
               style={{
@@ -1509,14 +1585,21 @@ const handleSaveProfile = async (event: React.FormEvent) => {
           )}
 
           {/* BASIC INFORMATION */}
-          <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
+          <h4
+            style={{
+              color: "#14344A",
+              marginBottom: 16,
+              fontWeight: 700,
+            }}
+          >
             Basic Information
           </h4>
 
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(220px, 1fr))",
               gap: 18,
               marginBottom: 28,
             }}
@@ -1529,6 +1612,7 @@ const handleSaveProfile = async (event: React.FormEvent) => {
 
             <div>
               <label style={fieldLabelStyle}>Gender</label>
+
               <select
                 name="gender"
                 value={formData.gender}
@@ -1543,18 +1627,24 @@ const handleSaveProfile = async (event: React.FormEvent) => {
             </div>
 
             {renderInput("Date of Birth", "dateOfBirth", "date")}
-         
           </div>
 
-          {/* ADDRESS */}
-          <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
+          {/* ADDRESS INFORMATION */}
+          <h4
+            style={{
+              color: "#14344A",
+              marginBottom: 16,
+              fontWeight: 700,
+            }}
+          >
             Address Information
           </h4>
 
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(220px, 1fr))",
               gap: 18,
               marginBottom: 28,
             }}
@@ -1568,14 +1658,21 @@ const handleSaveProfile = async (event: React.FormEvent) => {
           </div>
 
           {/* REQUESTER INFORMATION */}
-          <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
+          <h4
+            style={{
+              color: "#14344A",
+              marginBottom: 16,
+              fontWeight: 700,
+            }}
+          >
             Requester Information
           </h4>
 
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(220px, 1fr))",
               gap: 18,
               marginBottom: 28,
             }}
@@ -1586,8 +1683,428 @@ const handleSaveProfile = async (event: React.FormEvent) => {
             {renderTextarea("About You", "aboutYou")}
             {renderTextarea("Medical Note", "medicalNote")}
             {renderTextarea("Allergies", "allergies")}
-         
           </div>
+
+          {/* BASIC CARE INFORMATION */}
+          <div
+            style={{
+              marginBottom: 28,
+              padding: 20,
+              border: "1px solid #e2e8f0",
+              borderRadius: 16,
+              background: "#fbfdff",
+            }}
+          >
+            <h4
+              style={{
+                color: "#14344A",
+                marginBottom: 16,
+                fontWeight: 700,
+              }}
+            >
+              Basic Care Information
+            </h4>
+
+            {renderStructuredEditor(
+              "basicCareInformation",
+              formData.basicCareInformation
+            )}
+          </div>
+
+          {/* HOME SERVICES */}
+          <div
+            style={{
+              marginBottom: 28,
+              padding: 20,
+              border: "1px solid #e2e8f0",
+              borderRadius: 16,
+              background: "#fbfdff",
+            }}
+          >
+            <h4
+              style={{
+                color: "#14344A",
+                marginBottom: 8,
+                fontWeight: 700,
+              }}
+            >
+              Home Services
+            </h4>
+
+            <p
+              style={{
+                color: "#64748b",
+                fontSize: 13,
+                marginBottom: 16,
+              }}
+            >
+              Review and edit the selected services and their sub-services.
+            </p>
+
+            {formData.requestorHomeServices.length > 0 ? (
+              renderStructuredEditor(
+                "requestorHomeServices",
+                formData.requestorHomeServices
+              )
+            ) : (
+              <p style={{ color: "#94a3b8" }}>
+                No home services available.
+              </p>
+            )}
+          </div>
+
+          {/* CARE PREFERENCES */}
+          <div
+            style={{
+              marginBottom: 10,
+              padding: 20,
+              border: "1px solid #e2e8f0",
+              borderRadius: 16,
+              background: "#fbfdff",
+            }}
+          >
+            <h4
+              style={{
+                color: "#14344A",
+                marginBottom: 8,
+                fontWeight: 700,
+              }}
+            >
+              Care Preferences
+            </h4>
+
+            <p
+              style={{
+                color: "#64748b",
+                fontSize: 13,
+                marginBottom: 16,
+              }}
+            >
+              Review and edit care plans, selected services, care needs and schedules.
+            </p>
+
+            {formData.requestorCarePreferences.length > 0 ? (
+              renderStructuredEditor(
+                "requestorCarePreferences",
+                formData.requestorCarePreferences
+              )
+            ) : (
+              <p style={{ color: "#94a3b8" }}>
+                No care preferences available.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* MODAL FOOTER */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            alignItems: "center",
+            gap: 12,
+            padding: "16px 26px",
+            borderTop: "1px solid #e8edf3",
+            background: "#ffffff",
+            flexShrink: 0,
+          }}
+        >
+          {/* CANCEL BUTTON */}
+          <button
+            type="button"
+            onClick={handleCancelEdit}
+            disabled={saving}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "11px 19px",
+              border: "1px solid #cbd5e1",
+              borderRadius: 10,
+              background: "#ffffff",
+              color: "#475569",
+              cursor: saving ? "not-allowed" : "pointer",
+              fontWeight: 600,
+            }}
+          >
+            <X size={17} />
+            Cancel
+          </button>
+
+          {/* SAVE BUTTON */}
+          <button
+            type="submit"
+            disabled={saving}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "11px 20px",
+              border: "none",
+              borderRadius: 10,
+              background: "#14344A",
+              color: "#ffffff",
+              cursor: saving ? "not-allowed" : "pointer",
+              fontWeight: 700,
+              opacity: saving ? 0.7 : 1,
+            }}
+          >
+            <Save size={17} />
+            {saving ? "Saving..." : "Save Changes"}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+)}
+
+
+      {/* PERSONAL & ACCOUNT INFORMATION */}
+      <div style={sectionStyle}>
+        <h3 style={sectionTitleStyle}>Personal & Account Information</h3>
+
+        {renderObject({
+          address: requester.address,
+          location: requester.location,
+          liveLocation: requester.liveLocation,
+          isEmailVerified: requester.isEmailVerified,
+          isPhoneVerified: requester.isPhoneVerified,
+          createdAt: requester.createdAt,
+          updatedAt: requester.updatedAt,
+          lastLogin: requester.lastLogin,
+        })}
+      </div>
+
+      {/* POWER OF ATTORNEY - VIEW MODE ONLY */}
+      {!isEditing && (
+        <div style={sectionStyle}>
+          {(() => {
+            const poa = requester?.powerOfAttorney;
+            const documentUrl = getDocumentUrl(poa?.fileUrl);
+
+            return (
+              <>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 15,
+                    marginBottom: 20,
+                  }}
+                >
+                  <div>
+                    <h3 style={{ ...sectionTitleStyle, marginBottom: 5 }}>
+                      Power of Attorney
+                    </h3>
+
+                    <p style={{ color: "#64748b", fontSize: 13, margin: 0 }}>
+                      Requester uploaded Power of Attorney document
+                    </p>
+                  </div>
+
+                  <span
+                    style={{
+                      padding: "7px 14px",
+                      borderRadius: 20,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      background: poa?.confirmed ? "#dcfce7" : "#fee2e2",
+                      color: poa?.confirmed ? "#166534" : "#991b1b",
+                    }}
+                  >
+                    {poa?.confirmed ? "Confirmed" : "Not Confirmed"}
+                  </span>
+                </div>
+
+                {documentUrl ? (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 20,
+                      flexWrap: "wrap",
+                      padding: 20,
+                      border: "1px solid #e2e8f0",
+                      borderRadius: 15,
+                      background: "#f8fafc",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 15,
+                        minWidth: 0,
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 55,
+                          height: 55,
+                          flexShrink: 0,
+                          borderRadius: 12,
+                          background: "#fee2e2",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <FileText size={27} color="#dc2626" />
+                      </div>
+
+                      <div style={{ minWidth: 0 }}>
+                        <h4
+                          style={{
+                            margin: "0 0 5px",
+                            color: "#14344A",
+                            fontSize: 15,
+                            fontWeight: 700,
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {poa?.fileName || "Power of Attorney Document"}
+                        </h4>
+
+                        <p
+                          style={{
+                            margin: 0,
+                            color: "#64748b",
+                            fontSize: 12,
+                          }}
+                        >
+                          PDF Document
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.open(
+                          documentUrl,
+                          "_blank",
+                          "noopener,noreferrer"
+                        )
+                      }
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 8,
+                        padding: "11px 20px",
+                        border: "none",
+                        borderRadius: 10,
+                        background: "#14344A",
+                        color: "#fff",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      <Eye size={17} />
+                      View Document
+                      <ExternalLink size={15} />
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      padding: 25,
+                      textAlign: "center",
+                      border: "1px dashed #cbd5e1",
+                      borderRadius: 14,
+                      background: "#f8fafc",
+                      color: "#94a3b8",
+                    }}
+                  >
+                    <FileText size={35} />
+                    <p style={{ margin: "10px 0 0" }}>
+                      No Power of Attorney document uploaded.
+                    </p>
+                  </div>
+                )}
+
+                {poa && (
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns:
+                        "repeat(auto-fit, minmax(220px, 1fr))",
+                      gap: 15,
+                      marginTop: 20,
+                    }}
+                  >
+                    <div>
+                      <p
+                        style={{
+                          color: "#64748b",
+                          fontSize: 12,
+                          marginBottom: 5,
+                        }}
+                      >
+                        Confirmation Status
+                      </p>
+                      <strong style={{ color: "#14344A", fontSize: 14 }}>
+                        {poa.confirmed ? "Confirmed" : "Not Confirmed"}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <p
+                        style={{
+                          color: "#64748b",
+                          fontSize: 12,
+                          marginBottom: 5,
+                        }}
+                      >
+                        Confirmed At
+                      </p>
+                      <strong style={{ color: "#14344A", fontSize: 14 }}>
+                        {poa.confirmedAt
+                          ? new Date(poa.confirmedAt).toLocaleString("en-US")
+                          : "N/A"}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <p
+                        style={{
+                          color: "#64748b",
+                          fontSize: 12,
+                          marginBottom: 5,
+                        }}
+                      >
+                        Uploaded At
+                      </p>
+                      <strong style={{ color: "#14344A", fontSize: 14 }}>
+                        {poa.uploadedAt
+                          ? new Date(poa.uploadedAt).toLocaleString("en-US")
+                          : "N/A"}
+                      </strong>
+                    </div>
+                  </div>
+                )}
+              </>
+            );
+          })()}
+        </div>
+      )}
+
+     
+{/* REQUESTER INFORMATION */}
+{requester.requestorInfo && (
+  <div style={sectionStyle} className="requester-div">
+    <h3 style={sectionTitleStyle}>Requester Information</h3>
+    {renderObject({
+      ...requester.requestorInfo,
+      basicCareInformation: undefined,
+    })}
+  </div>
+)}
+
 
 {/* BASIC CARE INFORMATION */}
 <div
@@ -1607,118 +2124,6 @@ const handleSaveProfile = async (event: React.FormEvent) => {
     "basicCareInformation",
     formData.basicCareInformation
   )}
-</div>
-
-{/* HOME SERVICES */}
-<div
-  style={{
-    marginBottom: 28,
-    padding: 20,
-    border: "1px solid #e2e8f0",
-    borderRadius: 16,
-    background: "#fbfdff",
-  }}
->
-  <h4 style={{ color: "#14344A", marginBottom: 8, fontWeight: 700 }}>
-    Home Services
-  </h4>
-
-  <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
-    Review and edit the selected services and their sub-services.
-  </p>
-
-  {formData.requestorHomeServices.length > 0 ? (
-    renderStructuredEditor(
-      "requestorHomeServices",
-      formData.requestorHomeServices
-    )
-  ) : (
-    <p style={{ color: "#94a3b8" }}>
-      No home services available.
-    </p>
-  )}
-</div>
-
-{/* CARE PREFERENCES */}
-<div
-  style={{
-    marginBottom: 10,
-    padding: 20,
-    border: "1px solid #e2e8f0",
-    borderRadius: 16,
-    background: "#fbfdff",
-  }}
->
-  <h4 style={{ color: "#14344A", marginBottom: 8, fontWeight: 700 }}>
-    Care Preferences
-  </h4>
-
-  <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
-    Review and edit care plans, selected services, care needs and schedules.
-  </p>
-
-  {formData.requestorCarePreferences.length > 0 ? (
-    renderStructuredEditor(
-      "requestorCarePreferences",
-      formData.requestorCarePreferences
-    )
-  ) : (
-    <p style={{ color: "#94a3b8" }}>
-      No care preferences available.
-    </p>
-  )}
-</div>
-
-
-         
-
-         
-        </form>
-      )}
-
-      {/* PERSONAL & ACCOUNT INFORMATION */}
-      <div style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>Personal & Account Information</h3>
-
-        {renderObject({
-          address: requester.address,
-          location: requester.location,
-          liveLocation: requester.liveLocation,
-          isEmailVerified: requester.isEmailVerified,
-          isPhoneVerified: requester.isPhoneVerified,
-          createdAt: requester.createdAt,
-          updatedAt: requester.updatedAt,
-          lastLogin: requester.lastLogin,
-        })}
-      </div>
-
-     
-{/* REQUESTER INFORMATION */}
-{requester.requestorInfo && (
-  <div style={sectionStyle} className="requester-div">
-    <h3 style={sectionTitleStyle}>Requester Information</h3>
-    {renderObject({
-      ...requester.requestorInfo,
-      basicCareInformation: undefined,
-    })}
-  </div>
-)}
-
-{/* BASIC CARE INFORMATION */}
-<div style={sectionStyle}>
-  <h3 style={sectionTitleStyle}>Basic Care Information</h3>
-
-  {(() => {
-    const basicCare =
-      requester?.requestorInfo?.basicCareInformation ||
-      requester?.basicCareInformation;
-
-    return basicCare &&
-      typeof basicCare === "object" &&
-      Object.keys(basicCare).length > 0
-      ? renderObject(basicCare)
-      : <p style={{ color: "#94a3b8" }}>No basic care information available.</p>;
-  })()}
 </div>
 
 {/* HOME SERVICES */}
