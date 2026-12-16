@@ -566,6 +566,19 @@ export const getRequesterProfile = async (
   );
 };
 
+export const getSignedMediaUrl = async (fileUrl: string) => {
+  const response: any = await api.get(
+    `/media/sign?path=${encodeURIComponent(fileUrl)}`
+  );
+
+  return (
+    response?.data?.url ||
+    response?.url ||
+    response?.data?.signedUrl ||
+    response?.signedUrl
+  );
+};
+
 // Update requester profile
 export const updateRequesterProfile = async (
   userId: string,

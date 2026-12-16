@@ -27,9 +27,11 @@ import {
   getRequesterProfile,
   updateRequesterProfile,
   uploadAdminProfilePhoto,
+  getSignedMediaUrl
 } from "../service/admin.service";
 
 import "../css/requester.css";
+import { toast } from "react-toastify/unstyled";
 
 interface UserAvatarProps {
   profileImage?: string | null;
@@ -174,6 +176,7 @@ const RequesterDetails: React.FC = () => {
   const { id } = useParams();
 
   const [requester, setRequester] = useState<any>(null);
+ 
   const [loading, setLoading] = useState(true);
 
   // Edit profile states
@@ -195,6 +198,34 @@ const RequesterDetails: React.FC = () => {
   const [photoUploading, setPhotoUploading] = useState(false);
 const [photoPreview, setPhotoPreview] = useState("");
 
+
+const handleViewPOA = async () => {
+  try {
+    const fileUrl = requester?.powerOfAttorney?.fileUrl;
+
+    if (!fileUrl) {
+      toast.error("POA document not found");
+      return;
+    }
+
+    const signedUrl = await getSignedMediaUrl(fileUrl);
+
+    if (!signedUrl) {
+      toast.error("Unable to generate document link");
+      return;
+    }
+
+    const finalUrl = signedUrl.startsWith("/")
+      ? `https://api.senioramerica.us${signedUrl}`
+      : signedUrl;
+
+    window.open(finalUrl, "_blank", "noopener,noreferrer");
+
+  } catch (error: any) {
+    console.error("POA Error:", error);
+    toast.error(error?.message || "Unable to open POA document");
+  }
+};
   // Populate form from requester data
   const populateForm = (user: any) => {
     const info = user?.requestorInfo || {};
@@ -1982,13 +2013,7 @@ const handleSaveProfile = async (event: React.FormEvent) => {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        window.open(
-                          documentUrl,
-                          "_blank",
-                          "noopener,noreferrer"
-                        )
-                      }
+                      onClick={handleViewPOA}
                       style={{
                         display: "flex",
                         alignItems: "center",
