@@ -1,6 +1,15 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  FileText,
+  FileImage,
+  FileVideo,
+  FileAudio,
+  Download,
+  ExternalLink,
+  Paperclip,
+} from "lucide-react";
+import {
   getAllSupportTickets,
   getSupportTicketById,
   replyToSupportTicket,
@@ -10,6 +19,277 @@ import "../css/support.css";
 import { Ticket } from "lucide-react";
 import { MdOutlineAirplaneTicket, MdOutlineCheckCircle, MdOutlinePendingActions } from "react-icons/md";
 import { toast } from "react-toastify";
+
+
+
+const API_ORIGIN = (
+  import.meta.env.VITE_API_BASE_URL ||
+  "https://api.senioramerica.us/api"
+).replace(/\/api\/?$/, "");
+
+const getAttachmentUrl = (path: string) => {
+  if (/^(https?:)?\/\//i.test(path)) {
+    return path.startsWith("//") ? `https:${path}` : path;
+  }
+
+  return new URL(
+    path.startsWith("/") ? path : `/${path}`,
+    API_ORIGIN
+  ).href;
+};
+
+const getAttachmentInfo = (attachment: any) => {
+  const path =
+    typeof attachment === "string"
+      ? attachment
+      : attachment?.url ||
+        attachment?.path ||
+        attachment?.fileUrl ||
+        attachment?.location ||
+        attachment?.file ||
+        "";
+
+  if (!path) return null;
+
+  const url = getAttachmentUrl(path);
+
+  const filename =
+    attachment?.originalName ||
+    attachment?.filename ||
+    attachment?.name ||
+    decodeURIComponent(
+      url.split("?")[0].split("/").pop() || "Attachment"
+    );
+
+  const mime =
+    attachment?.mimetype ||
+    attachment?.mimeType ||
+    attachment?.contentType ||
+    "";
+
+  const extension = filename.split(".").pop()?.toLowerCase() || "";
+
+  let type = "file";
+
+  if (
+    mime.startsWith("image/") ||
+    ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "avif"].includes(extension)
+  ) {
+    type = "image";
+  } else if (
+    mime.startsWith("video/") ||
+    ["mp4", "webm", "mov", "m4v", "ogg"].includes(extension)
+  ) {
+    type = "video";
+  } else if (
+    mime.startsWith("audio/") ||
+    ["mp3", "wav", "ogg", "m4a", "aac"].includes(extension)
+  ) {
+    type = "audio";
+  } else if (
+    mime === "application/pdf" ||
+    extension === "pdf"
+  ) {
+    type = "pdf";
+  }
+
+  return { url, filename, type };
+};
+
+const AttachmentList: React.FC<{ attachments: any }> = ({
+  attachments,
+}) => {
+  const items = Array.isArray(attachments)
+    ? attachments
+    : attachments
+      ? [attachments]
+      : [];
+
+  const validItems = items
+    .map(getAttachmentInfo)
+    .filter(Boolean) as {
+      url: string;
+      filename: string;
+      type: string;
+    }[];
+
+  if (!validItems.length) return null;
+
+  return (
+    <div style={{
+      marginTop: 12,
+      display: "flex",
+      flexDirection: "column",
+      gap: 12,
+      width: "100%",
+    }}>
+      <div style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 7,
+        fontSize: 13,
+        fontWeight: 700,
+        color: "#14344A",
+      }}>
+        <Paperclip size={16} />
+        Attachments ({validItems.length})
+      </div>
+
+      {validItems.map((file, index) => (
+        <div
+          key={`${file.url}-${index}`}
+          style={{
+            border: "1px solid #e2e8f0",
+            borderRadius: 10,
+            padding: 12,
+            background: "#fff",
+            width: "100%",
+            boxSizing: "border-box",
+          }}
+        >
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            marginBottom: 10,
+          }}>
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              minWidth: 0,
+              fontSize: 13,
+              fontWeight: 600,
+              color: "#14344A",
+            }}>
+              {file.type === "image" ? (
+                <FileImage size={18} />
+              ) : file.type === "video" ? (
+                <FileVideo size={18} />
+              ) : file.type === "audio" ? (
+                <FileAudio size={18} />
+              ) : (
+                <FileText size={18} />
+              )}
+
+              <span style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}>
+                {file.filename}
+              </span>
+            </div>
+
+            <div style={{
+              display: "flex",
+              gap: 10,
+              flexShrink: 0,
+            }}>
+              <a
+                href={file.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open attachment"
+                style={{ color: "#2563eb" }}
+              >
+                <ExternalLink size={17} />
+              </a>
+
+              <a
+                href={file.url}
+                download={file.filename}
+                title="Download attachment"
+                style={{ color: "#14344A" }}
+              >
+                <Download size={17} />
+              </a>
+            </div>
+          </div>
+
+          {file.type === "image" && (
+            <a
+              href={file.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <img
+                src={file.url}
+                alt={file.filename}
+                loading="lazy"
+                style={{
+                  display: "block",
+                  maxWidth: "100%",
+                  maxHeight: 280,
+                  objectFit: "contain",
+                  borderRadius: 8,
+                  background: "#f1f5f9",
+                }}
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+                crossOrigin="anonymous"
+              />
+            </a>
+          )}
+
+          {file.type === "video" && (
+            <video
+              src={file.url}
+              controls
+              preload="metadata"
+              style={{
+                width: "100%",
+                maxHeight: 300,
+                borderRadius: 8,
+                background: "#000",
+              }}
+            >
+              Your browser does not support video playback.
+            </video>
+          )}
+
+          {file.type === "audio" && (
+            <audio
+              src={file.url}
+              controls
+              style={{ width: "100%" }}
+            />
+          )}
+
+          {file.type === "pdf" && (
+            <iframe
+              src={file.url}
+              title={file.filename}
+              style={{
+                width: "100%",
+                height: 350,
+                border: "1px solid #e2e8f0",
+                borderRadius: 8,
+              }}
+            />
+          )}
+
+          {file.type === "file" && (
+            <div style={{
+              padding: 12,
+              background: "#f8fafc",
+              borderRadius: 8,
+              fontSize: 12,
+              color: "#64748b",
+            }}>
+              Document / File attachment. Click the open or download icon to access it.
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+
+
 
 const SupportTicket: React.FC = () => {
   const [tickets, setTickets] = useState<SupportTicketType[]>([]);
@@ -738,6 +1018,9 @@ publicTicketId
                           selectedTicket
                         )}
                       </div>
+                      <AttachmentList
+                           attachments={selectedTicket.attachments}
+                      />
                     </div>
                   </div>
                 )}
@@ -802,6 +1085,11 @@ publicTicketId
                                   reply?.text ||
                                   ""}
                               </div>
+                              <AttachmentList
+                                 attachments={
+                                reply?.attachments || reply?.attachment
+                                   }
+                              />
                             </div>
                           </div>
                         );
