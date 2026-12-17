@@ -648,6 +648,10 @@ const renderStructuredEditor = (
 };
 
 
+
+
+
+
   const handleEditProfile = () => {
     populateForm(requester);
     setFormError("");
@@ -895,125 +899,274 @@ const handleSaveProfile = async (event: React.FormEvent) => {
     return "Details available";
   };
 
-  const renderObject = (
-    value: any,
-    depth = 0
-  ): React.ReactNode => {
-    if (!value || typeof value !== "object") return null;
 
- const entries = Object.entries(value).filter(
-  ([key, item]) =>
-    !isHiddenKey(key) &&
-    item !== undefined &&
-    !(
-      typeof item === "string" &&
-      /^[a-f\d]{24}$/i.test(item)
-    )
-);
 
-    if (!entries.length) {
+const renderObject = (
+  value: any,
+  depth = 0
+): React.ReactNode => {
+  if (value === null || value === undefined) return null;
+
+  // PRIMITIVE VALUE
+  if (typeof value !== "object") {
+    return (
+      <span
+        style={{
+          color: "#14344A",
+          fontSize: 13,
+          lineHeight: 1.5,
+          overflowWrap: "anywhere",
+          wordBreak: "break-word",
+        }}
+      >
+        {formatValue(value)}
+      </span>
+    );
+  }
+
+  // ARRAY
+  if (Array.isArray(value)) {
+    if (!value.length) {
       return (
-        <p style={{ color: "#777", margin: 0 }}>
-          No details available
-        </p>
+        <span style={{ color: "#94a3b8", fontSize: 13 }}>
+          N/A
+        </span>
       );
     }
 
-    return (
-      <div
-        className="main-data-div"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: 14,
-          width: "100%",
-        }}
-      >
-        {entries.map(([key, item]) => {
-          const isNestedObject =
-            item !== null && typeof item === "object";
+    const isObjectArray = value.some(
+      (item) => item !== null && typeof item === "object"
+    );
 
-          const isComplexArray =
-            Array.isArray(item) &&
-            item.some(
-              (entry) => entry !== null && typeof entry === "object"
-            );
-
-          return (
-            <div
-              key={`${depth}-${key}`}
-              className="data-list-div"
+    // SIMPLE ARRAY
+    if (!isObjectArray) {
+      return (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 7,
+            width: "100%",
+            minWidth: 0,
+          }}
+        >
+          {value.map((item, index) => (
+            <span
+              key={index}
               style={{
-                minWidth: 0,
-                padding: 14,
-                border: "1px solid #e8edf3",
-                borderRadius: 12,
-                background: "#fbfcfe",
-                gridColumn:
-                  isNestedObject || isComplexArray ? "1/-1" : undefined,
+                padding: "6px 10px",
+                borderRadius: 7,
+                background: "#eef5fa",
+                color: "#14344A",
+                fontSize: 12,
+                overflowWrap: "anywhere",
               }}
             >
-              <p
-                style={{
-                  margin: "0 0 6px",
-                  color: "#718096",
-                  fontSize: 12,
-                  fontWeight: 600,
-                }}
-              >
-                {labelFor(key)}
-              </p>
+              {formatValue(item)}
+            </span>
+          ))}
+        </div>
+      );
+    }
 
-              {isNestedObject && !Array.isArray(item) ? (
-                <div style={{ marginTop: 8 }}>
-                  {renderObject(item, depth + 1)}
-                </div>
-              ) : isComplexArray ? (
-                <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
-                  {(item as any[]).map((entry, index) => (
-                    <div
-                      key={index}
-                      style={{
-                        padding: 12,
-                        borderRadius: 10,
-                        background: "#fff",
-                        border: "1px solid #edf0f5",
-                      }}
-                    >
-                      <p
-                        style={{
-                          margin: "0 0 8px",
-                          color: "#14344A",
-                          fontSize: 12,
-                          fontWeight: 700,
-                        }}
-                      >
-                        Item {index + 1}
-                      </p>
-
-                      {renderObject(entry, depth + 1)}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p
-                  style={{
-                    margin: 0,
-                    color: "#14344A",
-                    fontSize: 14,
-                    overflowWrap: "anywhere",
-                    whiteSpace: "pre-wrap",
-                  }}
-                >
-                  {formatValue(item)}
-                </p>
-              )}
+    // ARRAY OF OBJECTS
+    return (
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns:
+  "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+          gap: 10,
+          width: "100%",
+          minWidth: 0,
+          alignItems: "start",
+        }}
+      >
+        {value.map((item: any, index: number) => (
+          <div
+            key={item?._id || item?.id || index}
+            style={{
+              minWidth: 0,
+              padding: 12,
+              border: "1px solid #e5eaf0",
+              borderRadius: 10,
+              background: "#ffffff",
+              boxSizing: "border-box",
+            }}
+          >
+            <div
+              style={{
+                color: "#14344A",
+                fontSize: 16,
+                fontWeight: 700,
+                paddingBottom: 8,
+                marginBottom: 9,
+                borderBottom: "1px solid #edf1f5",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {item?.name ||
+                item?.serviceName ||
+                item?.title ||
+                item?.label ||
+                `Item ${index + 1}`}
             </div>
-          );
-        })}
+
+            {renderObject(item, depth + 1)}
+          </div>
+        ))}
       </div>
     );
+  }
+
+  // FLATTEN NESTED OBJECTS
+  const flattenedEntries: {
+    key: string;
+    value: any;
+  }[] = [];
+
+  const flattenObject = (
+    obj: any,
+    parentLabel = ""
+  ) => {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+      return;
+    }
+
+    Object.entries(obj).forEach(([key, item]) => {
+      if (
+        isHiddenKey(key) ||
+        item === undefined ||
+        (
+          typeof item === "string" &&
+          /^[a-f\d]{24}$/i.test(item)
+        )
+      ) {
+        return;
+      }
+
+      const currentLabel = parentLabel
+        ? `${parentLabel} / ${labelFor(key)}`
+        : labelFor(key);
+
+      // Nested plain object: spread its child fields
+      if (
+        item !== null &&
+        typeof item === "object" &&
+        !Array.isArray(item)
+      ) {
+        const previousLength = flattenedEntries.length;
+
+        flattenObject(item, currentLabel);
+
+        // Empty object fallback
+        if (flattenedEntries.length === previousLength) {
+          flattenedEntries.push({
+            key: currentLabel,
+            value: null,
+          });
+        }
+      } else {
+        flattenedEntries.push({
+          key: currentLabel,
+          value: item,
+        });
+      }
+    });
   };
+
+  flattenObject(value);
+
+  if (!flattenedEntries.length) {
+    return (
+      <span style={{ color: "#94a3b8", fontSize: 16 }}>
+        No details available
+      </span>
+    );
+  }
+
+  // FINAL RESPONSIVE GRID
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns:
+          "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+        gap: 10,
+        width: "100%",
+        minWidth: 0,
+        alignItems: "start",
+      }}
+    >
+      {flattenedEntries.map(({ key, value }, index) => {
+  const isObjectArray =
+    Array.isArray(value) &&
+    value.some(
+      (item) => item !== null && typeof item === "object"
+    );
+
+  return (
+    <div
+      key={`${depth}-${key}-${index}`}
+      style={{
+  minWidth: 0,
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "14px 15px",
+  border: "1px solid #dce8f1",
+  borderRadius: 12,
+  background: "linear-gradient(145deg, #ffffff 0%, #f9fcff 100%)",
+  boxShadow: "0 2px 8px rgba(20, 52, 74, 0.045)",
+  transition: "all 0.2s ease",
+
+        // Nested object arrays take complete row width
+        gridColumn: isObjectArray ? "1 / -1" : "auto",
+      }}
+    >
+          <p
+            style={{
+              margin: "0 0 6px",
+              color: "#64748b",
+              fontSize: 14,
+              fontWeight: 700,
+              textTransform: "capitalize",
+              overflowWrap: "anywhere",
+              wordBreak: "break-word",
+            }}
+          >
+            {key}
+          </p>
+
+          {value === null || value === undefined ? (
+            <span style={{ color: "#94a3b8", fontSize: 16 }}>
+              N/A
+            </span>
+          ) : Array.isArray(value) ? (
+            renderObject(value, depth + 1)
+          ) : (
+            <p
+              style={{
+                margin: 0,
+                color: "#14344A",
+                fontSize: 16,
+                lineHeight: 1.5,
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
+                whiteSpace: "pre-wrap",
+              }}
+            >
+              {formatValue(value)}
+            </p>
+          )}
+       </div>
+  );
+})}
+    </div>
+  );
+};
+
+
+
 
   const sectionStyle: React.CSSProperties = {
     background: "#fff",
@@ -2121,11 +2274,14 @@ const handleSaveProfile = async (event: React.FormEvent) => {
      
 {/* REQUESTER INFORMATION */}
 {requester.requestorInfo && (
-  <div style={sectionStyle} className="requester-div">
+  <div style={sectionStyle}>
     <h3 style={sectionTitleStyle}>Requester Information</h3>
+
     {renderObject({
       ...requester.requestorInfo,
       basicCareInformation: undefined,
+      requestorHomeServices: undefined,
+      requestorCarePreferences: undefined,
     })}
   </div>
 )}
@@ -2138,17 +2294,21 @@ const handleSaveProfile = async (event: React.FormEvent) => {
     padding: 20,
     border: "1px solid #e2e8f0",
     borderRadius: 16,
-    background: "#fbfdff",
+    background: "#fff",
   }}
 >
   <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
     Basic Care Information
   </h4>
 
-  {renderStructuredEditor(
-    "basicCareInformation",
-    formData.basicCareInformation
-  )}
+  {requester?.requestorInfo?.basicCareInformation &&
+Object.keys(requester.requestorInfo.basicCareInformation).length > 0 ? (
+  renderObject(requester.requestorInfo.basicCareInformation)
+) : (
+  <p style={{ color: "#94a3b8", fontSize: 13 }}>
+    No basic care information available.
+  </p>
+)}
 </div>
 
 {/* HOME SERVICES */}
@@ -2162,30 +2322,51 @@ const handleSaveProfile = async (event: React.FormEvent) => {
       [];
 
     return Array.isArray(services) && services.length > 0 ? (
-      <div style={{ display: "grid", gap: 14 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns:
+            "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
+          gap: 14,
+        }}
+      >
         {services.map((service: any, index: number) => (
           <div
             key={service?._id || service?.serviceId || index}
             style={{
-              padding: 16,
-              border: "1px solid #e8edf3",
+              minWidth: 0,
+              padding: 15,
+              border: "1px solid #e2e8f0",
               borderRadius: 12,
-              background: "#fbfcfe",
+              background: "#f8fafc",
             }}
           >
-            <h4 style={{ color: "#14344A", fontWeight: 700, marginBottom: 12 }}>
-              {service?.name || `Service ${index + 1}`}
+            <h4
+              style={{
+                color: "#14344A",
+                fontSize: 14,
+                fontWeight: 700,
+                margin: "0 0 12px",
+                paddingBottom: 9,
+                borderBottom: "1px solid #e2e8f0",
+              }}
+            >
+              {service?.name ||
+                service?.serviceName ||
+                `Service ${index + 1}`}
             </h4>
+
             {renderObject(service)}
           </div>
         ))}
       </div>
     ) : (
-      <p style={{ color: "#94a3b8" }}>No home services available.</p>
+      <p style={{ color: "#94a3b8", fontSize: 13 }}>
+        No home services available.
+      </p>
     );
   })()}
 </div>
-
 {/* CARE PREFERENCES */}
 <div style={sectionStyle}>
   <h3 style={sectionTitleStyle}>Care Preferences</h3>
@@ -2197,15 +2378,23 @@ const handleSaveProfile = async (event: React.FormEvent) => {
       [];
 
     return Array.isArray(preferences) && preferences.length > 0 ? (
-      <div style={{ display: "grid", gap: 16 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns:
+            "repeat(auto-fit, minmax(min(100%, 729px), 1fr))",
+          gap: 14,
+        }}
+      >
         {preferences.map((plan: any, index: number) => (
           <div
             key={plan?._id || plan?.id || index}
             style={{
-              padding: 18,
-              border: "1px solid #e8edf3",
-              borderRadius: 14,
-              background: "#fbfcfe",
+              minWidth: 0,
+              padding: 15,
+              border: "1px solid #e2e8f0",
+              borderRadius: 12,
+              background: "#f8fafc",
             }}
           >
             <div
@@ -2213,27 +2402,40 @@ const handleSaveProfile = async (event: React.FormEvent) => {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                gap: 10,
-                marginBottom: 14,
                 flexWrap: "wrap",
+                gap: 8,
+                marginBottom: 12,
+                paddingBottom: 9,
+                borderBottom: "1px solid #e2e8f0",
               }}
             >
-              <h4 style={{ color: "#14344A", fontWeight: 700, margin: 0 }}>
-                {plan?.name || `Care Plan ${index + 1}`}
-              </h4>
-
-              <span
+              <h4
                 style={{
-                  padding: "5px 12px",
-                  borderRadius: 20,
-                  fontSize: 12,
+                  color: "#14344A",
+                  fontSize: 14,
                   fontWeight: 700,
-                  background: plan?.selected ? "#dcfce7" : "#f1f5f9",
-                  color: plan?.selected ? "#166534" : "#64748b",
+                  margin: 0,
                 }}
               >
-                {plan?.selected ? "Selected Plan" : "Not Selected"}
-              </span>
+                {plan?.name ||
+                  plan?.title ||
+                  `Care Plan ${index + 1}`}
+              </h4>
+
+              {typeof plan?.selected === "boolean" && (
+                <span
+                  style={{
+                    padding: "5px 10px",
+                    borderRadius: 20,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    background: plan.selected ? "#dcfce7" : "#f1f5f9",
+                    color: plan.selected ? "#166534" : "#64748b",
+                  }}
+                >
+                  {plan.selected ? "Selected" : "Not Selected"}
+                </span>
+              )}
             </div>
 
             {renderObject(plan)}
@@ -2241,7 +2443,9 @@ const handleSaveProfile = async (event: React.FormEvent) => {
         ))}
       </div>
     ) : (
-      <p style={{ color: "#94a3b8" }}>No care preferences available.</p>
+      <p style={{ color: "#94a3b8", fontSize: 13 }}>
+        No care preferences available.
+      </p>
     );
   })()}
 </div>

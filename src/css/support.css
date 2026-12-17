@@ -795,6 +795,72 @@
   border-radius: 10px;
 }
 
+
+
+
+/* REQUESTER / PROVIDER ROLE TABS */
+
+.support-role-tabs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 6px;
+  background: #eef2f7;
+  border-radius: 14px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.support-role-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 22px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.support-role-tab strong {
+  background: #e2e8f0;
+  color: #14344A;
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.support-role-tab:hover {
+  color: #14344A;
+}
+
+.support-role-tab.active {
+  background: linear-gradient(to right, #ffff6d, #8fdafa);
+  color: #14344A;
+  box-shadow: 0 4px 12px rgba(20, 52, 74, 0.10);
+}
+
+.support-role-tab.active strong {
+  background: #14344A;
+  color: #fff;
+}
+
+/* PUBLIC ID IN TICKET LIST */
+
+.ticket-public-id {
+  color: #14344A;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+
+
 /* =========================================
    ANIMATION
 ========================================= */
@@ -848,6 +914,18 @@
 }
 
 @media (max-width: 600px) {
+
+
+   .support-role-tabs {
+    width: 100%;
+  }
+
+  .support-role-tab {
+    flex: 1;
+    padding: 11px 8px;
+    font-size: 12px;
+    gap: 6px;
+  }
   .support-page {
     margin-top: 60px;
     padding: 15px;
