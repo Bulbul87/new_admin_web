@@ -46,6 +46,7 @@ import StatusTemplates from "./screens/statustamplates";
 import LicenseManagement from "./screens/license";
 import CaregiverService from "./screens/CaregiverService";
 import CaregiverPayoutReceiptDetails from "./screens/caregiverReceiptdetail";
+import Notifications from "./screens/Notification";
 
 function App() {
   return (
@@ -118,6 +119,11 @@ function App() {
               path="/caregiver-services"
               element={<CaregiverService />}
             />
+
+             <Route
+            path="/notifications"
+            element={<Notifications />}
+          />
             <Route
               path="/change-password"
               element={<ChangePassword />}

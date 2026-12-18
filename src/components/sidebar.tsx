@@ -16,7 +16,8 @@ import {
   Ticket,
   MapPin,
   MessageCircle,
-  History
+  History,
+  Bell
 } from "lucide-react";
 import { BiLogoTrello } from "react-icons/bi";
 
@@ -79,6 +80,12 @@ const Sidebar = () => {
       icon: <History size={20} />
 
     },
+
+    {
+  name: "Notifications",
+  path: "/notifications",
+  icon: <Bell size={20} />,
+},
    
      {
       name: "Payment Receipts",

@@ -36,6 +36,7 @@ import StatusTemplates from "../screens/statustamplates";
 import LicenseManagement from "../screens/license";
 import CaregiverService from "../screens/CaregiverService";
 import CaregiverPayoutReceiptDetails from "../screens/caregiverReceiptdetail";
+import Notifications from "../screens/Notification";
 const AppNavigator = () => {
   const { isLoading, isAuthenticated } = useAdminAuth();
 
@@ -109,6 +110,10 @@ const AppNavigator = () => {
           <Route
             path="/caregiver-payout-receipts/:id"
             element={<CaregiverPayoutReceiptDetails />}
+          />
+          <Route
+            path="/notifications"
+            element={<Notifications />}
           />
           <Route
             path="/change-password"
