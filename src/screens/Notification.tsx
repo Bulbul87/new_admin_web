@@ -407,31 +407,68 @@ const Notifications = () => {
   // LOAD HISTORY
   // ===========================================
 
+  // LOAD HISTORY
+  // ===========================================
+
   const loadHistory = async () => {
+    const limit = 20;
+    const filters = {
+      status: filterStatus || undefined,
+      audience: filterAudience || undefined,
+      search: debouncedHistorySearch || undefined,
+    };
+
     try {
       setHistoryLoading(true);
 
       const response: any = await getAdminNotifications({
         page,
-        limit: 20,
-        status: filterStatus || undefined,
-        audience: filterAudience || undefined,
-        search: debouncedHistorySearch || undefined,
+        limit,
+        ...filters,
       });
 
       setNotifications(response?.notifications || []);
-
       setPagination(
         response?.pagination || {
           page,
-          limit: 20,
+          limit,
           total: 0,
           totalPages: 0,
           hasMore: false,
         }
       );
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      console.error("History error:", error);
+
+      // Ek-ek record mangao, kharab record chhoot jayega
+      const start = (page - 1) * limit + 1;
+
+      const results = await Promise.allSettled(
+        Array.from({ length: limit }, (_, i) =>
+          getAdminNotifications({ page: start + i, limit: 1, ...filters })
+        )
+      );
+
+      const ok: any[] = results.flatMap((r: any) =>
+        r.status === "fulfilled" ? [r.value] : []
+      );
+
+      const total = ok[0]?.pagination?.total || 0;
+
+      setNotifications(ok.flatMap((res) => res?.notifications || []));
+      setPagination({
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasMore: page * limit < total,
+      });
+
+      if (ok.length === 0) {
+        toast.info("History abhi load nahi ho payi", {
+          toastId: "history-error",
+        });
+      }
     } finally {
       setHistoryLoading(false);
     }
@@ -446,39 +483,23 @@ const Notifications = () => {
   // ===========================================
 
   const pollNotification = async (id: string) => {
-    let attempts = 0;
-    const maxAttempts = 120;
-
-    while (attempts < maxAttempts) {
-      await new Promise((resolve) =>
-        window.setTimeout(resolve, 2500)
-      );
-
-      attempts++;
+    for (let attempt = 0; attempt < 120; attempt++) {
+      await new Promise((resolve) => window.setTimeout(resolve, 2500));
 
       try {
         const response: any = await getAdminNotificationById(id);
-
         const notification = getNotificationFromResponse(response);
 
         if (!notification?._id) continue;
 
         setNotifications((previous) =>
-          previous.map((item) =>
-            item._id === id ? notification : item
-          )
+          previous.map((item) => (item._id === id ? notification : item))
         );
 
-        if (
-          notification.status === "sent" ||
-          notification.status === "failed" ||
-          notification.status === "cancelled"
-        ) {
+        if (["sent", "failed", "cancelled"].includes(notification.status)) {
           if (notification.status === "sent") {
             toast.success(
-              `Sent to ${formatNumber(
-                notification.stats?.recipients
-              )} users`
+              `Sent to ${formatNumber(notification.stats?.recipients)} users`
             );
           } else if (notification.status === "failed") {
             toast.error(
@@ -497,10 +518,10 @@ const Notifications = () => {
     toast.warning(
       "Sending is taking longer than expected. Check notification history."
     );
-
     loadHistory();
   };
 
+ 
   // ===========================================
   // SEND NOTIFICATION
   // ===========================================
@@ -1979,3 +2000,5 @@ const Notifications = () => {
 };
 
 export default Notifications;
+
+
