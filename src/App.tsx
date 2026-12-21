@@ -47,6 +47,7 @@ import LicenseManagement from "./screens/license";
 import CaregiverService from "./screens/CaregiverService";
 import CaregiverPayoutReceiptDetails from "./screens/caregiverReceiptdetail";
 import Notifications from "./screens/Notification";
+import VideoManagement from "./screens/video";
 
 function App() {
   return (
@@ -124,6 +125,11 @@ function App() {
             path="/notifications"
             element={<Notifications />}
           />
+          <Route
+            path="/videomanagement"
+            element={<VideoManagement />}
+          />
+
             <Route
               path="/change-password"
               element={<ChangePassword />}

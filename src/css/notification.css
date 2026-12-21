@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap");
+
 
 /* =========================================================
    NOTIFICATION DASHBOARD  (all classes prefixed with ntf-)
@@ -144,7 +144,7 @@
 }
 
 .ntf-header__title {
-  font-family: "Fraunces", Georgia, serif;
+ 
   font-size: 32px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -392,7 +392,7 @@
 
 .ntf-stat__value {
   margin-top: 4px;
-  font-family: "Fraunces", Georgia, serif;
+ 
   font-size: 30px;
   font-weight: 700;
   line-height: 1.1;
@@ -461,7 +461,7 @@
 }
 
 .ntf-section-title {
-  font-family: "Fraunces", Georgia, serif;
+ 
   font-size: 20px;
   font-weight: 700;
   color: var(--ntf-ink);
@@ -485,13 +485,6 @@
 /* =========================================================
    COMPOSER LAYOUT
    ========================================================= */
-
-.ntf-composer__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  gap: 0;
-}
-
 .ntf-form {
   display: flex;
   flex-direction: column;
@@ -969,7 +962,7 @@
 }
 
 .ntf-reach__strong {
-  font-family: "Fraunces", Georgia, serif;
+
   font-size: 17px;
   color: var(--ntf-ink);
 }
@@ -997,7 +990,7 @@
 }
 
 .ntf-preview__title {
-  font-family: "Fraunces", Georgia, serif;
+
   font-size: 18px;
   font-weight: 700;
   color: var(--ntf-ink);
@@ -1057,7 +1050,7 @@
 }
 
 .ntf-phone__date {
-  font-family: "Fraunces", Georgia, serif;
+ 
   font-size: 22px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.9);
@@ -1488,7 +1481,7 @@
   display: flex;
   background: rgba(10, 26, 38, 0.55);
   backdrop-filter: blur(3px);
-  font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+
   color: #1b2b36;
 }
 
@@ -1578,7 +1571,7 @@
 }
 
 .ntf-drawer__title {
-  font-family: "Fraunces", Georgia, serif;
+
   font-size: 20px;
   font-weight: 700;
 }
@@ -1636,7 +1629,7 @@
 }
 
 .ntf-detail-message__title {
-  font-family: "Fraunces", Georgia, serif;
+
   font-size: 21px;
   font-weight: 700;
   color: #14344a;
@@ -1752,7 +1745,7 @@
 
 .ntf-detail-stat__value {
   margin-top: 10px;
-  font-family: "Fraunces", Georgia, serif;
+
   font-size: 24px;
   font-weight: 700;
   color: #14344a;
@@ -1876,7 +1869,7 @@
 }
 
 .ntf-modal__title {
-  font-family: "Fraunces", Georgia, serif;
+
   font-size: 20px;
   font-weight: 700;
   color: #14344a;
@@ -2103,17 +2096,7 @@
   }
 }
 
-@media (max-width: 1100px) {
-  .ntf-composer__body {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
-  .ntf-preview {
-    border-left: 0;
-    border-top: 1px solid var(--ntf-line-soft);
-    border-radius: 0 0 var(--ntf-radius-lg) var(--ntf-radius-lg);
-  }
-}
 
 @media (max-width: 720px) {
   .ntf-page {

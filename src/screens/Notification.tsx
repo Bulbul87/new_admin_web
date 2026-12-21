@@ -24,9 +24,6 @@ import {
   UsersRound,
   CalendarDays,
   Radio,
-  Wifi,
-  BatteryFull,
-  SignalHigh,
 } from "lucide-react";
 
 import { toast } from "react-toastify";
@@ -813,15 +810,9 @@ const Notifications = () => {
     [notifications]
   );
 
-  const previewDate = scheduledAt ? new Date(scheduledAt) : null;
+ 
 
-  const previewTime =
-    sendWhen === "schedule"
-      ? previewDate && isValidDate(previewDate)
-        ? previewDate.toLocaleString()
-        : "Scheduled"
-      : "now";
-
+  
   // ===========================================
   // RENDER
   // ===========================================
@@ -1300,91 +1291,7 @@ const Notifications = () => {
             </button>
           </div>
 
-          {/* PREVIEW PANEL */}
-
-          <aside className="ntf-preview">
-            <div className="ntf-preview__head">
-              <h3 className="ntf-preview__title">Live preview</h3>
-              <p className="ntf-preview__sub">
-                How it will look on a user's phone.
-              </p>
-            </div>
-
-            <div className="ntf-phone">
-              <div className="ntf-phone__notch" />
-
-              <div className="ntf-phone__status">
-                <span className="ntf-phone__clock">9:41</span>
-                <span className="ntf-phone__icons">
-                  <SignalHigh size={13} />
-                  <Wifi size={13} />
-                  <BatteryFull size={15} />
-                </span>
-              </div>
-
-              <div className="ntf-phone__lock">
-                <p className="ntf-phone__date">Lock screen</p>
-              </div>
-
-              <div className="ntf-push">
-                <div className="ntf-push__top">
-                  <span className="ntf-push__app">
-                    <span className="ntf-push__logo">
-                      <Bell size={11} />
-                    </span>
-                    Senior America
-                  </span>
-                  <span className="ntf-push__time">{previewTime}</span>
-                </div>
-
-                <h4 className="ntf-push__title">
-                  {title || "Your notification title"}
-                </h4>
-
-                <p className="ntf-push__message">
-                  {message ||
-                    "Your message will appear here. Type a title and message to see the preview."}
-                </p>
-              </div>
-
-              <div className="ntf-push ntf-push--ghost" />
-            </div>
-
-            <div className="ntf-channels">
-              <div className="ntf-channel">
-                <div className="ntf-channel__icon ntf-channel__icon--green">
-                  <Smartphone size={18} />
-                </div>
-                <div className="ntf-channel__text">
-                  <p className="ntf-channel__title">Push notification</p>
-                  <p className="ntf-channel__desc">
-                    Delivered to users with registered devices.
-                  </p>
-                </div>
-              </div>
-
-              <div className="ntf-channel">
-                <div className="ntf-channel__icon ntf-channel__icon--blue">
-                  <Inbox size={18} />
-                </div>
-                <div className="ntf-channel__text">
-                  <p className="ntf-channel__title">In-app inbox</p>
-                  <p className="ntf-channel__desc">
-                    Also saved in the app notification inbox.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="ntf-notice">
-              <AlertCircle size={18} className="ntf-notice__icon" />
-              <p className="ntf-notice__text">
-                Group notifications cannot be undone after sending. Scheduled
-                notifications can be edited or cancelled before sending
-                starts.
-              </p>
-            </div>
-          </aside>
+        
         </div>
       </section>
 
