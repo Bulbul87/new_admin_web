@@ -78,7 +78,8 @@ const formatDate = (date?: string | null) => {
 const formatNumber = (value?: number) =>
   Number(value || 0).toLocaleString("en-US");
 
-const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
+const isValidDate = (date: Date) =>
+  !Number.isNaN(date.getTime());
 
 const getLocalDateTime = (date: Date) => {
   if (!isValidDate(date)) return "";
@@ -122,10 +123,15 @@ const getErrorMessage = (error: unknown) => {
 };
 
 const getNotificationFromResponse = (response: any) =>
-  response?.notification || response?.data?.notification || response;
+  response?.notification ||
+  response?.data?.notification ||
+  response?.data ||
+  response;
 
 const getUsersFromResponse = (response: any): NotificationUser[] =>
-  response?.users || response?.data?.users || [];
+  response?.users ||
+  response?.data?.users ||
+  [];
 
 // =============================================
 // STATUS BADGE
@@ -167,6 +173,7 @@ const SummaryCard = ({
     <div className="ntf-stat__icon">
       <Icon size={20} />
     </div>
+
     <div className="ntf-stat__body">
       <p className="ntf-stat__label">{label}</p>
       <h3 className="ntf-stat__value">{value}</h3>
@@ -201,7 +208,7 @@ const audienceOptions = [
   {
     value: "user",
     label: "Specific user",
-    description: "Choose an individual user",
+    description: "Choose one or multiple users",
     icon: Search,
   },
 ];
@@ -220,8 +227,10 @@ const Notifications = () => {
 
   const [scheduledAt, setScheduledAt] = useState("");
 
-  const [selectedUser, setSelectedUser] =
-    useState<NotificationUser | null>(null);
+  // MULTIPLE SELECTED USERS
+  const [selectedUsers, setSelectedUsers] = useState<
+    NotificationUser[]
+  >([]);
 
   const [userSearch, setUserSearch] = useState("");
 
@@ -229,7 +238,9 @@ const Notifications = () => {
     "" | "requestor" | "caregiver"
   >("");
 
-  const [userResults, setUserResults] = useState<NotificationUser[]>([]);
+  const [userResults, setUserResults] = useState<
+    NotificationUser[]
+  >([]);
 
   const [showUserResults, setShowUserResults] = useState(false);
 
@@ -310,17 +321,27 @@ const Notifications = () => {
   }, [historySearch]);
 
   // ===========================================
-  // USER SEARCH DEBOUNCE
+  // MULTIPLE USER SEARCH
   // ===========================================
 
   useEffect(() => {
-    if (audience !== "user" || selectedUser) {
+    if (audience !== "user") {
       setUserResults([]);
       setSearchingUsers(false);
       return;
     }
 
-    if (userSearch.trim().length < 2) {
+    // Split comma-separated search values
+    const searchTerms = [
+      ...new Set(
+        userSearch
+          .split(",")
+          .map((term) => term.trim())
+          .filter((term) => term.length >= 2)
+      ),
+    ];
+
+    if (searchTerms.length === 0) {
       setUserResults([]);
       setSearchingUsers(false);
       return;
@@ -332,15 +353,45 @@ const Notifications = () => {
       try {
         setSearchingUsers(true);
 
-        const response = await searchNotificationUsers(
-          userSearch.trim(),
-          userRole || undefined
+        // Search each term using existing API
+        const responses = await Promise.allSettled(
+          searchTerms.map((term) =>
+            searchNotificationUsers(
+              term,
+              userRole || undefined
+            )
+          )
         );
 
         if (!active) return;
 
-        setUserResults(getUsersFromResponse(response));
+        // Collect successful search responses
+        const users = responses.flatMap((result) =>
+          result.status === "fulfilled"
+            ? getUsersFromResponse(result.value)
+            : []
+        );
+
+        // Remove duplicate users
+        const uniqueUsers = Array.from(
+          new Map(
+            users
+              .filter((user) => user?._id)
+              .map((user) => [user._id, user])
+          ).values()
+        );
+
+        setUserResults(uniqueUsers);
         setShowUserResults(true);
+
+        if (
+          responses.length > 0 &&
+          responses.every(
+            (result) => result.status === "rejected"
+          )
+        ) {
+          toast.error("Unable to search users. Please try again.");
+        }
       } catch (error) {
         if (active) {
           toast.error(getErrorMessage(error));
@@ -351,21 +402,28 @@ const Notifications = () => {
           setSearchingUsers(false);
         }
       }
-    }, 300);
+    }, 350);
 
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [audience, userSearch, userRole, selectedUser]);
+  }, [audience, userSearch, userRole]);
 
   // ===========================================
   // AUDIENCE COUNT
   // ===========================================
 
   useEffect(() => {
-    if (audience === "user" && !selectedUser) {
-      setAudienceCount(null);
+    if (audience === "user") {
+      setAudienceCount({
+        recipients: selectedUsers.length,
+        withDevices: selectedUsers.filter(
+          (user) => user.hasDevice
+        ).length,
+      });
+
+      setLoadingCount(false);
       return;
     }
 
@@ -375,10 +433,8 @@ const Notifications = () => {
       try {
         setLoadingCount(true);
 
-        const response: any = await getNotificationAudienceCount(
-          audience,
-          audience === "user" ? selectedUser?._id : undefined
-        );
+        const response: any =
+          await getNotificationAudienceCount(audience);
 
         if (!active) return;
 
@@ -392,7 +448,9 @@ const Notifications = () => {
           console.error("Audience count error:", error);
         }
       } finally {
-        if (active) setLoadingCount(false);
+        if (active) {
+          setLoadingCount(false);
+        }
       }
     };
 
@@ -401,17 +459,15 @@ const Notifications = () => {
     return () => {
       active = false;
     };
-  }, [audience, selectedUser]);
+  }, [audience, selectedUsers]);
 
   // ===========================================
-  // LOAD HISTORY
-  // ===========================================
-
   // LOAD HISTORY
   // ===========================================
 
   const loadHistory = async () => {
     const limit = 20;
+
     const filters = {
       status: filterStatus || undefined,
       audience: filterAudience || undefined,
@@ -428,6 +484,7 @@ const Notifications = () => {
       });
 
       setNotifications(response?.notifications || []);
+
       setPagination(
         response?.pagination || {
           page,
@@ -440,22 +497,29 @@ const Notifications = () => {
     } catch (error) {
       console.error("History error:", error);
 
-      // Ek-ek record mangao, kharab record chhoot jayega
+      // Fallback: fetch individual records
       const start = (page - 1) * limit + 1;
 
       const results = await Promise.allSettled(
         Array.from({ length: limit }, (_, i) =>
-          getAdminNotifications({ page: start + i, limit: 1, ...filters })
+          getAdminNotifications({
+            page: start + i,
+            limit: 1,
+            ...filters,
+          })
         )
       );
 
-      const ok: any[] = results.flatMap((r: any) =>
-        r.status === "fulfilled" ? [r.value] : []
+      const ok: any[] = results.flatMap((result: any) =>
+        result.status === "fulfilled" ? [result.value] : []
       );
 
       const total = ok[0]?.pagination?.total || 0;
 
-      setNotifications(ok.flatMap((res) => res?.notifications || []));
+      setNotifications(
+        ok.flatMap((res) => res?.notifications || [])
+      );
+
       setPagination({
         page,
         limit,
@@ -476,34 +540,53 @@ const Notifications = () => {
 
   useEffect(() => {
     loadHistory();
-  }, [page, filterStatus, filterAudience, debouncedHistorySearch]);
+  }, [
+    page,
+    filterStatus,
+    filterAudience,
+    debouncedHistorySearch,
+  ]);
 
   // ===========================================
-  // POLL GROUP NOTIFICATION
+  // POLL NOTIFICATION
   // ===========================================
 
   const pollNotification = async (id: string) => {
     for (let attempt = 0; attempt < 120; attempt++) {
-      await new Promise((resolve) => window.setTimeout(resolve, 2500));
+      await new Promise((resolve) =>
+        window.setTimeout(resolve, 2500)
+      );
 
       try {
-        const response: any = await getAdminNotificationById(id);
-        const notification = getNotificationFromResponse(response);
+        const response: any =
+          await getAdminNotificationById(id);
+
+        const notification =
+          getNotificationFromResponse(response);
 
         if (!notification?._id) continue;
 
         setNotifications((previous) =>
-          previous.map((item) => (item._id === id ? notification : item))
+          previous.map((item) =>
+            item._id === id ? notification : item
+          )
         );
 
-        if (["sent", "failed", "cancelled"].includes(notification.status)) {
+        if (
+          ["sent", "failed", "cancelled"].includes(
+            notification.status
+          )
+        ) {
           if (notification.status === "sent") {
             toast.success(
-              `Sent to ${formatNumber(notification.stats?.recipients)} users`
+              `Sent to ${formatNumber(
+                notification.stats?.recipients
+              )} users`
             );
           } else if (notification.status === "failed") {
             toast.error(
-              notification.lastError || "Notification sending failed"
+              notification.lastError ||
+                "Notification sending failed"
             );
           }
 
@@ -511,19 +594,22 @@ const Notifications = () => {
           return;
         }
       } catch (error) {
-        console.error("Notification polling error:", error);
+        console.error(
+          "Notification polling error:",
+          error
+        );
       }
     }
 
     toast.warning(
       "Sending is taking longer than expected. Check notification history."
     );
+
     loadHistory();
   };
 
- 
   // ===========================================
-  // SEND NOTIFICATION
+  // SEND NOTIFICATION - MULTIPLE USERS
   // ===========================================
 
   const handleSend = async () => {
@@ -547,25 +633,36 @@ const Notifications = () => {
       return;
     }
 
-    if (audience === "user" && !selectedUser) {
-      toast.error("Please select a user");
+    if (
+      audience === "user" &&
+      selectedUsers.length === 0
+    ) {
+      toast.error("Please select at least one user");
       return;
     }
 
+    // Schedule validation
     if (sendWhen === "schedule") {
       if (!scheduledAt) {
-        toast.error("Please select scheduled date and time");
+        toast.error(
+          "Please select scheduled date and time"
+        );
         return;
       }
 
       const selectedDate = new Date(scheduledAt);
 
       if (!isValidDate(selectedDate)) {
-        toast.error("Please select a valid date and time");
+        toast.error(
+          "Please select a valid date and time"
+        );
         return;
       }
 
-      const minimumDate = new Date(Date.now() + 60 * 1000);
+      const minimumDate = new Date(
+        Date.now() + 60 * 1000
+      );
+
       const maximumDate = new Date(
         Date.now() + 90 * 24 * 60 * 60 * 1000
       );
@@ -585,64 +682,156 @@ const Notifications = () => {
       }
     }
 
-    if (audience !== "user") {
-      const count = formatNumber(
-        audienceCount?.recipients
-      );
+    // Confirmation
+    const recipientCount =
+      audience === "user"
+        ? selectedUsers.length
+        : audienceCount?.recipients || 0;
 
-      const confirmed = window.confirm(
-        `Send "${title.trim()}" to ${count} users? This can't be undone.`
-      );
+    const confirmed = window.confirm(
+      `Send "${title.trim()}" to ${formatNumber(
+        recipientCount
+      )} users? This can't be undone.`
+    );
 
-      if (!confirmed) return;
-    }
+    if (!confirmed) return;
 
-    const payload: NotificationPayload = {
+    const basePayload: NotificationPayload = {
       title: title.trim(),
       message: message.trim(),
       audience,
-      ...(audience === "user" && selectedUser
-        ? { userId: selectedUser._id }
-        : {}),
       ...(sendWhen === "schedule"
-        ? { scheduledAt: new Date(scheduledAt).toISOString() }
+        ? {
+            scheduledAt: new Date(
+              scheduledAt
+            ).toISOString(),
+          }
         : {}),
     };
 
     try {
       setSending(true);
 
-      const response: any = await sendAdminNotification(payload);
+      // =====================================
+      // ALL / REQUESTORS / CAREGIVERS
+      // =====================================
 
-      const notification = getNotificationFromResponse(response);
+      if (audience !== "user") {
+        const response: any =
+          await sendAdminNotification(basePayload);
 
-      if (sendWhen === "schedule") {
-        toast.success("Notification scheduled successfully");
-      } else if (audience === "user") {
-        toast.success("Notification sent successfully");
-      } else {
-        toast.info("Sending notification in background...");
+        const notification =
+          getNotificationFromResponse(response);
+
+        if (sendWhen === "schedule") {
+          toast.success(
+            "Notification scheduled successfully"
+          );
+        } else {
+          toast.info(
+            "Sending notification in background..."
+          );
+        }
+
+        if (
+          notification?._id &&
+          notification?.status === "sending"
+        ) {
+          void pollNotification(notification._id);
+        }
       }
+
+      // =====================================
+      // MULTIPLE INDIVIDUAL USERS
+      // =====================================
+
+      else {
+        let successful = 0;
+        let failed = 0;
+
+        const sendingIds: string[] = [];
+
+        // Sequential requests
+        for (const user of selectedUsers) {
+          try {
+            const payload: NotificationPayload = {
+              ...basePayload,
+              audience: "user",
+              userId: user._id,
+            };
+
+            const response: any =
+              await sendAdminNotification(payload);
+
+            const notification =
+              getNotificationFromResponse(response);
+
+            successful++;
+
+            if (
+              sendWhen === "now" &&
+              notification?._id &&
+              notification?.status === "sending"
+            ) {
+              sendingIds.push(notification._id);
+            }
+          } catch (error) {
+            failed++;
+
+            console.error(
+              `Notification failed for ${
+                user.email || user._id
+              }:`,
+              error
+            );
+          }
+        }
+
+        // Result summary
+        if (successful > 0 && failed === 0) {
+          toast.success(
+            sendWhen === "schedule"
+              ? `${successful} notifications scheduled successfully`
+              : `${successful} notifications submitted successfully`
+          );
+        } else if (successful > 0 && failed > 0) {
+          toast.warning(
+            `${successful} successful, ${failed} failed. Please check notification history.`
+          );
+        } else {
+          toast.error(
+            "All notification requests failed. Please try again."
+          );
+        }
+
+        // Poll all background notifications
+        sendingIds.forEach((id) => {
+          void pollNotification(id);
+        });
+      }
+
+      // =====================================
+      // RESET FORM
+      // =====================================
 
       setTitle("");
       setMessage("");
       setScheduledAt("");
+
       setAudience("all");
-      setSelectedUser(null);
+
+      setSelectedUsers([]);
+
       setUserSearch("");
+      setUserRole("");
+      setUserResults([]);
+      setShowUserResults(false);
+
       setSendWhen("now");
+
       setAudienceCount(null);
 
-      loadHistory();
-
-      if (
-        response?.notification?.status === "sending" ||
-        notification?.status === "sending"
-      ) {
-        if (notification?._id) {
-          pollNotification(notification._id);
-        }
-      }
+      await loadHistory();
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -654,17 +843,21 @@ const Notifications = () => {
   // OPEN DETAILS
   // ===========================================
 
-  const openDetails = async (notification: AdminNotification) => {
+  const openDetails = async (
+    notification: AdminNotification
+  ) => {
     setShowDetails(true);
     setDetailsLoading(true);
     setSelectedNotification(notification);
 
     try {
-      const response: any = await getAdminNotificationById(
-        notification._id
-      );
+      const response: any =
+        await getAdminNotificationById(
+          notification._id
+        );
 
-      const detail = getNotificationFromResponse(response);
+      const detail =
+        getNotificationFromResponse(response);
 
       setSelectedNotification(detail);
     } catch (error) {
@@ -678,9 +871,13 @@ const Notifications = () => {
   // EDIT SCHEDULED NOTIFICATION
   // ===========================================
 
-  const openEdit = (notification: AdminNotification) => {
+  const openEdit = (
+    notification: AdminNotification
+  ) => {
     if (notification.status !== "scheduled") {
-      toast.error("Only scheduled notifications can be edited");
+      toast.error(
+        "Only scheduled notifications can be edited"
+      );
       return;
     }
 
@@ -690,7 +887,9 @@ const Notifications = () => {
 
     setEditScheduledAt(
       notification.scheduledAt
-        ? getLocalDateTime(new Date(notification.scheduledAt))
+        ? getLocalDateTime(
+            new Date(notification.scheduledAt)
+          )
         : ""
     );
   };
@@ -714,19 +913,25 @@ const Notifications = () => {
     }
 
     if (!editScheduledAt) {
-      toast.error("Please select scheduled date and time");
+      toast.error(
+        "Please select scheduled date and time"
+      );
       return;
     }
 
     const date = new Date(editScheduledAt);
 
     if (!isValidDate(date)) {
-      toast.error("Please select a valid date and time");
+      toast.error(
+        "Please select a valid date and time"
+      );
       return;
     }
 
     if (date.getTime() < Date.now() + 60 * 1000) {
-      toast.error("Schedule must be at least 1 minute in the future");
+      toast.error(
+        "Schedule must be at least 1 minute in the future"
+      );
       return;
     }
 
@@ -734,21 +939,30 @@ const Notifications = () => {
       date.getTime() >
       Date.now() + 90 * 24 * 60 * 60 * 1000
     ) {
-      toast.error("Schedule cannot exceed 90 days");
+      toast.error(
+        "Schedule cannot exceed 90 days"
+      );
       return;
     }
 
     try {
       setSavingEdit(true);
 
-      await updateAdminNotification(editingNotification._id, {
-        title: editTitle.trim(),
-        message: editMessage.trim(),
-        scheduledAt: date.toISOString(),
-      });
+      await updateAdminNotification(
+        editingNotification._id,
+        {
+          title: editTitle.trim(),
+          message: editMessage.trim(),
+          scheduledAt: date.toISOString(),
+        }
+      );
 
-      toast.success("Scheduled notification updated");
+      toast.success(
+        "Scheduled notification updated"
+      );
+
       setEditingNotification(null);
+
       loadHistory();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -761,19 +975,28 @@ const Notifications = () => {
   // CANCEL NOTIFICATION
   // ===========================================
 
-  const handleCancel = async (notification: AdminNotification) => {
+  const handleCancel = async (
+    notification: AdminNotification
+  ) => {
     if (notification.status !== "scheduled") return;
 
-    const confirmed = window.confirm("Cancel this message?");
+    const confirmed = window.confirm(
+      "Cancel this message?"
+    );
 
     if (!confirmed) return;
 
     try {
-      await cancelAdminNotification(notification._id);
+      await cancelAdminNotification(
+        notification._id
+      );
 
       toast.success("Notification cancelled");
 
-      if (selectedNotification?._id === notification._id) {
+      if (
+        selectedNotification?._id ===
+        notification._id
+      ) {
         setShowDetails(false);
         setSelectedNotification(null);
       }
@@ -785,21 +1008,47 @@ const Notifications = () => {
   };
 
   // ===========================================
-  // SELECT USER
+  // MULTIPLE USER SELECTION
   // ===========================================
 
-  const handleSelectUser = (user: NotificationUser) => {
-    setSelectedUser(user);
-    setUserSearch("");
-    setUserResults([]);
-    setShowUserResults(false);
+  const handleSelectUser = (
+    user: NotificationUser
+  ) => {
+    setSelectedUsers((previous) => {
+      if (
+        previous.some(
+          (item) => item._id === user._id
+        )
+      ) {
+        return previous;
+      }
+
+      return [...previous, user];
+    });
+
+    setShowUserResults(true);
   };
 
-  const handleAudienceChange = (value: Audience) => {
+  const handleRemoveUser = (userId: string) => {
+    setSelectedUsers((previous) =>
+      previous.filter(
+        (user) => user._id !== userId
+      )
+    );
+  };
+
+  const handleAudienceChange = (
+    value: Audience
+  ) => {
     setAudience(value);
-    setSelectedUser(null);
+
+    setSelectedUsers([]);
+
     setUserSearch("");
+    setUserRole("");
+
     setUserResults([]);
+
     setShowUserResults(false);
   };
 
@@ -815,25 +1064,29 @@ const Notifications = () => {
   // ===========================================
 
   const totalSent = useMemo(
-    () => notifications.filter((item) => item.status === "sent").length,
+    () =>
+      notifications.filter(
+        (item) => item.status === "sent"
+      ).length,
     [notifications]
   );
 
   const totalScheduled = useMemo(
     () =>
-      notifications.filter((item) => item.status === "scheduled").length,
+      notifications.filter(
+        (item) => item.status === "scheduled"
+      ).length,
     [notifications]
   );
 
   const totalSending = useMemo(
     () =>
-      notifications.filter((item) => item.status === "sending").length,
+      notifications.filter(
+        (item) => item.status === "sending"
+      ).length,
     [notifications]
   );
 
- 
-
-  
   // ===========================================
   // RENDER
   // ===========================================
@@ -857,7 +1110,10 @@ const Notifications = () => {
           </div>
 
           <div className="ntf-header__text">
-            <h1 className="ntf-header__title">Notifications</h1>
+            <h1 className="ntf-header__title">
+              Notifications
+            </h1>
+
             <p className="ntf-header__subtitle">
               Write, schedule and track every message sent across Senior
               America.
@@ -879,7 +1135,9 @@ const Notifications = () => {
           >
             <RefreshCw
               size={16}
-              className={historyLoading ? "ntf-spin" : ""}
+              className={
+                historyLoading ? "ntf-spin" : ""
+              }
             />
             Refresh
           </button>
@@ -932,7 +1190,10 @@ const Notifications = () => {
             </div>
 
             <div>
-              <h2 className="ntf-section-title">New notification</h2>
+              <h2 className="ntf-section-title">
+                New notification
+              </h2>
+
               <p className="ntf-section-sub">
                 Delivered as a push message and saved to the in-app inbox.
               </p>
@@ -941,28 +1202,36 @@ const Notifications = () => {
         </div>
 
         <div className="ntf-composer__body">
-          {/* FORM */}
-
           <div className="ntf-form">
+
             {/* STEP 1 : AUDIENCE */}
 
             <div className="ntf-step">
               <div className="ntf-step__head">
-                <span className="ntf-step__num">1</span>
-                <h3 className="ntf-step__title">Who should receive it?</h3>
+                <span className="ntf-step__num">
+                  1
+                </span>
+
+                <h3 className="ntf-step__title">
+                  Who should receive it?
+                </h3>
               </div>
 
               <div className="ntf-audience-grid">
                 {audienceOptions.map((option) => {
                   const Icon = option.icon;
-                  const active = audience === option.value;
+
+                  const active =
+                    audience === option.value;
 
                   return (
                     <button
                       type="button"
                       key={option.value}
                       onClick={() =>
-                        handleAudienceChange(option.value as Audience)
+                        handleAudienceChange(
+                          option.value as Audience
+                        )
                       }
                       className={`ntf-audience ${
                         active ? "is-active" : ""
@@ -976,118 +1245,178 @@ const Notifications = () => {
                         <span className="ntf-audience__label">
                           {option.label}
                         </span>
+
                         <span className="ntf-audience__desc">
                           {option.description}
                         </span>
                       </span>
 
                       <span className="ntf-audience__check">
-                        {active && <CheckCircle2 size={18} />}
+                        {active && (
+                          <CheckCircle2 size={18} />
+                        )}
                       </span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* USER SEARCH */}
+              {/* MULTIPLE USER SEARCH */}
 
               {audience === "user" && (
                 <div className="ntf-user-search">
-                  <label className="ntf-label">Find a user</label>
+                  <label className="ntf-label">
+                    Find users
+                  </label>
 
-                  {selectedUser ? (
-                    <div className="ntf-user-card">
-                      <div className="ntf-user-card__avatar">
-                        <UserRound size={20} />
-                      </div>
+                  {/* SELECTED USERS */}
 
-                      <div className="ntf-user-card__info">
-                        <p className="ntf-user-card__name">
-                          {selectedUser.name}
-                        </p>
-                        <p className="ntf-user-card__meta">
-                          {selectedUser.role} · {selectedUser.publicId}
-                        </p>
-                        <p className="ntf-user-card__meta">
-                          {selectedUser.email}
-                        </p>
+                  {selectedUsers.length > 0 && (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns:
+                          "repeat(auto-fit, minmax(240px, 1fr))",
+                        gap: "10px",
+                        marginBottom: "14px",
+                      }}
+                    >
+                      {selectedUsers.map((user) => (
+                        <div
+                          key={user._id}
+                          className="ntf-user-card"
+                        >
+                          <div className="ntf-user-card__avatar">
+                            <UserRound size={20} />
+                          </div>
 
-                        {!selectedUser.hasDevice && (
-                          <p className="ntf-user-card__warn">
-                            No phone registered. In-app inbox only.
-                          </p>
-                        )}
-                      </div>
+                          <div className="ntf-user-card__info">
+                            <p className="ntf-user-card__name">
+                              {user.name}
+                            </p>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedUser(null);
-                          setUserSearch("");
-                        }}
-                        className="ntf-icon-btn ntf-icon-btn--danger"
-                        aria-label="Remove selected user"
-                      >
-                        <X size={18} />
-                      </button>
+                            <p className="ntf-user-card__meta">
+                              {user.role} · {user.publicId}
+                            </p>
+
+                            <p className="ntf-user-card__meta">
+                              {user.email}
+                            </p>
+
+                            {!user.hasDevice && (
+                              <p className="ntf-user-card__warn">
+                                No push device. In-app inbox only.
+                              </p>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleRemoveUser(user._id)
+                            }
+                            className="ntf-icon-btn ntf-icon-btn--danger"
+                            aria-label={`Remove ${user.name}`}
+                          >
+                            <X size={18} />
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ) : (
-                    <>
-                      <div className="ntf-user-search__row">
-                        <div className="ntf-input-wrap">
-                          <Search size={17} className="ntf-input-wrap__icon" />
+                  )}
 
-                          <input
-                            type="text"
-                            value={userSearch}
-                            onChange={(e) => {
-                              setUserSearch(e.target.value);
-                              setShowUserResults(true);
-                            }}
-                            onFocus={() => setShowUserResults(true)}
-                            placeholder="Search name, email, phone or ID..."
-                            className="ntf-input ntf-input--icon"
-                          />
+                  {/* SEARCH INPUT */}
 
-                          {searchingUsers && (
+                  <div className="ntf-user-search__row">
+                    <div className="ntf-input-wrap">
+                      <Search
+                        size={17}
+                        className="ntf-input-wrap__icon"
+                      />
+
+                      <input
+                        type="text"
+                        value={userSearch}
+                        onChange={(e) => {
+                          setUserSearch(e.target.value);
+                          setShowUserResults(true);
+                        }}
+                        onFocus={() =>
+                          setShowUserResults(true)
+                        }
+                        placeholder="Enter name, email, phone or IDs separated by commas..."
+                        className="ntf-input ntf-input--icon"
+                      />
+
+                      {searchingUsers && (
+                        <Loader2
+                          size={16}
+                          className="ntf-input-wrap__spinner ntf-spin"
+                        />
+                      )}
+                    </div>
+
+                    <select
+                      value={userRole}
+                      onChange={(e) =>
+                        setUserRole(
+                          e.target.value as
+                            | ""
+                            | "requestor"
+                            | "caregiver"
+                        )
+                      }
+                      className="ntf-select ntf-select--role"
+                    >
+                      <option value="">
+                        All roles
+                      </option>
+
+                      <option value="requestor">
+                        Requestor
+                      </option>
+
+                      <option value="caregiver">
+                        Caregiver
+                      </option>
+                    </select>
+                  </div>
+
+                  {/* SEARCH RESULTS */}
+
+                  {showUserResults &&
+                    userSearch.trim().length >= 2 && (
+                      <div className="ntf-dropdown">
+                        {searchingUsers ? (
+                          <div className="ntf-dropdown__state">
                             <Loader2
                               size={16}
-                              className="ntf-input-wrap__spinner ntf-spin"
+                              className="ntf-spin"
                             />
-                          )}
-                        </div>
-
-                        <select
-                          value={userRole}
-                          onChange={(e) =>
-                            setUserRole(
-                              e.target.value as
-                                | ""
-                                | "requestor"
-                                | "caregiver"
+                            Searching users...
+                          </div>
+                        ) : userResults.filter(
+                            (user) =>
+                              !selectedUsers.some(
+                                (selected) =>
+                                  selected._id === user._id
+                              )
+                          ).length > 0 ? (
+                          userResults
+                            .filter(
+                              (user) =>
+                                !selectedUsers.some(
+                                  (selected) =>
+                                    selected._id === user._id
+                                )
                             )
-                          }
-                          className="ntf-select ntf-select--role"
-                        >
-                          <option value="">All roles</option>
-                          <option value="requestor">Requestor</option>
-                          <option value="caregiver">Caregiver</option>
-                        </select>
-                      </div>
-
-                      {showUserResults && userSearch.trim().length >= 2 && (
-                        <div className="ntf-dropdown">
-                          {searchingUsers ? (
-                            <div className="ntf-dropdown__state">
-                              <Loader2 size={16} className="ntf-spin" />
-                              Searching users...
-                            </div>
-                          ) : userResults.length > 0 ? (
-                            userResults.map((user) => (
+                            .map((user) => (
                               <button
                                 key={user._id}
                                 type="button"
-                                onClick={() => handleSelectUser(user)}
+                                onClick={() =>
+                                  handleSelectUser(user)
+                                }
                                 className="ntf-dropdown__item"
                               >
                                 <span className="ntf-dropdown__avatar">
@@ -1098,35 +1427,44 @@ const Notifications = () => {
                                   <span className="ntf-dropdown__name">
                                     {user.name}
                                   </span>
+
                                   <span className="ntf-dropdown__meta">
                                     {user.role} · {user.publicId} · {user.email}
                                   </span>
 
                                   {!user.hasDevice && (
                                     <span className="ntf-dropdown__warn">
-                                      No phone registered. In-app inbox only.
+                                      No push device. In-app inbox only.
                                     </span>
                                   )}
                                 </span>
 
-                                <ChevronRight
-                                  size={16}
-                                  className="ntf-dropdown__chevron"
-                                />
+                                <span
+                                  style={{
+                                    fontSize: "12px",
+                                    fontWeight: 600,
+                                    color: "#2878b7",
+                                  }}
+                                >
+                                  + Select
+                                </span>
                               </button>
                             ))
-                          ) : (
-                            <div className="ntf-dropdown__state">
-                              No users found
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </>
-                  )}
+                        ) : (
+                          <div className="ntf-dropdown__state">
+                            No additional users found
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                   <p className="ntf-hint">
-                    Search by name, email, phone, public ID or user ID.
+                    Enter multiple search terms separated by commas.
+                    Select each matching user from the results.
+                    Selected users:{" "}
+                    <strong>
+                      {selectedUsers.length}
+                    </strong>
                   </p>
                 </div>
               )}
@@ -1136,16 +1474,26 @@ const Notifications = () => {
 
             <div className="ntf-step">
               <div className="ntf-step__head">
-                <span className="ntf-step__num">2</span>
-                <h3 className="ntf-step__title">What do you want to say?</h3>
+                <span className="ntf-step__num">
+                  2
+                </span>
+
+                <h3 className="ntf-step__title">
+                  What do you want to say?
+                </h3>
               </div>
 
               <div className="ntf-field">
                 <div className="ntf-field__head">
-                  <label className="ntf-label">Title</label>
+                  <label className="ntf-label">
+                    Title
+                  </label>
+
                   <span
                     className={`ntf-counter ${
-                      title.length >= 100 ? "is-limit" : ""
+                      title.length >= 100
+                        ? "is-limit"
+                        : ""
                     }`}
                   >
                     {title.length}/100
@@ -1156,7 +1504,9 @@ const Notifications = () => {
                   type="text"
                   value={title}
                   maxLength={100}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) =>
+                    setTitle(e.target.value)
+                  }
                   placeholder="e.g. Important service update"
                   className="ntf-input"
                 />
@@ -1164,10 +1514,15 @@ const Notifications = () => {
 
               <div className="ntf-field">
                 <div className="ntf-field__head">
-                  <label className="ntf-label">Message</label>
+                  <label className="ntf-label">
+                    Message
+                  </label>
+
                   <span
                     className={`ntf-counter ${
-                      message.length >= 1000 ? "is-limit" : ""
+                      message.length >= 1000
+                        ? "is-limit"
+                        : ""
                     }`}
                   >
                     {message.length}/1000
@@ -1177,7 +1532,9 @@ const Notifications = () => {
                 <textarea
                   value={message}
                   maxLength={1000}
-                  onChange={(e) => setMessage(e.target.value)}
+                  onChange={(e) =>
+                    setMessage(e.target.value)
+                  }
                   rows={5}
                   placeholder="Write a clear and helpful message..."
                   className="ntf-input ntf-textarea"
@@ -1189,16 +1546,25 @@ const Notifications = () => {
 
             <div className="ntf-step">
               <div className="ntf-step__head">
-                <span className="ntf-step__num">3</span>
-                <h3 className="ntf-step__title">When should it go out?</h3>
+                <span className="ntf-step__num">
+                  3
+                </span>
+
+                <h3 className="ntf-step__title">
+                  When should it go out?
+                </h3>
               </div>
 
               <div className="ntf-segment">
                 <button
                   type="button"
-                  onClick={() => setSendWhen("now")}
+                  onClick={() =>
+                    setSendWhen("now")
+                  }
                   className={`ntf-segment__btn ${
-                    sendWhen === "now" ? "is-active" : ""
+                    sendWhen === "now"
+                      ? "is-active"
+                      : ""
                   }`}
                 >
                   <Send size={16} />
@@ -1207,9 +1573,13 @@ const Notifications = () => {
 
                 <button
                   type="button"
-                  onClick={() => setSendWhen("schedule")}
+                  onClick={() =>
+                    setSendWhen("schedule")
+                  }
                   className={`ntf-segment__btn ${
-                    sendWhen === "schedule" ? "is-active" : ""
+                    sendWhen === "schedule"
+                      ? "is-active"
+                      : ""
                   }`}
                 >
                   <CalendarClock size={16} />
@@ -1219,21 +1589,25 @@ const Notifications = () => {
 
               {sendWhen === "schedule" && (
                 <div className="ntf-schedule-box">
-                  <label className="ntf-label">Date and time</label>
+                  <label className="ntf-label">
+                    Date and time
+                  </label>
 
                   <input
                     type="datetime-local"
                     value={scheduledAt}
                     min={getMinimumScheduleTime()}
                     max={getMaximumScheduleTime()}
-                    onChange={(e) => setScheduledAt(e.target.value)}
+                    onChange={(e) =>
+                      setScheduledAt(e.target.value)
+                    }
                     className="ntf-input"
                   />
 
                   <p className="ntf-hint">
-                    Time will be converted to UTC before sending. Scheduled
-                    notifications may be sent up to approximately 1 minute
-                    after the selected time.
+                    Time will be converted to UTC before sending.
+                    Scheduled notifications may be sent up to
+                    approximately 1 minute after the selected time.
                   </p>
                 </div>
               )}
@@ -1247,29 +1621,40 @@ const Notifications = () => {
               </div>
 
               <div className="ntf-reach__body">
-                <p className="ntf-reach__title">Audience reach</p>
+                <p className="ntf-reach__title">
+                  Audience reach
+                </p>
 
                 {loadingCount ? (
                   <div className="ntf-reach__loading">
-                    <Loader2 size={15} className="ntf-spin" />
+                    <Loader2
+                      size={15}
+                      className="ntf-spin"
+                    />
                     Calculating audience...
                   </div>
-                ) : audience === "user" && !selectedUser ? (
+                ) : audience === "user" &&
+                  selectedUsers.length === 0 ? (
                   <p className="ntf-reach__text">
-                    Select a user to see the audience count.
+                    Select users to see the audience count.
                   </p>
                 ) : audienceCount ? (
                   <>
                     <p className="ntf-reach__text">
                       Expected reach:{" "}
                       <strong className="ntf-reach__strong">
-                        {formatNumber(audienceCount.recipients)} users
+                        {formatNumber(
+                          audienceCount.recipients
+                        )}{" "}
+                        users
                       </strong>
                     </p>
 
                     <p className="ntf-reach__sub">
-                      {formatNumber(audienceCount.withDevices)} users have
-                      registered push-enabled devices.
+                      {formatNumber(
+                        audienceCount.withDevices
+                      )}{" "}
+                      users have registered push-enabled devices.
                     </p>
                   </>
                 ) : (
@@ -1288,14 +1673,19 @@ const Notifications = () => {
               disabled={
                 sending ||
                 loadingCount ||
-                (audience === "user" && !selectedUser) ||
-                (audience === "user" && audienceCount?.recipients === 0)
+                (audience === "user" &&
+                  selectedUsers.length === 0) ||
+                (audience !== "user" &&
+                  !audienceCount)
               }
               className="ntf-btn ntf-btn--primary ntf-btn--block"
             >
               {sending ? (
                 <>
-                  <Loader2 size={18} className="ntf-spin" />
+                  <Loader2
+                    size={18}
+                    className="ntf-spin"
+                  />
                   Processing...
                 </>
               ) : sendWhen === "schedule" ? (
@@ -1311,8 +1701,6 @@ const Notifications = () => {
               )}
             </button>
           </div>
-
-        
         </div>
       </section>
 
@@ -1326,7 +1714,10 @@ const Notifications = () => {
             </div>
 
             <div>
-              <h2 className="ntf-section-title">History</h2>
+              <h2 className="ntf-section-title">
+                History
+              </h2>
+
               <p className="ntf-section-sub">
                 View, track and manage previously created notifications.
               </p>
@@ -1342,18 +1733,28 @@ const Notifications = () => {
 
         <div className="ntf-filters">
           <div className="ntf-input-wrap">
-            <Search size={16} className="ntf-input-wrap__icon" />
+            <Search
+              size={16}
+              className="ntf-input-wrap__icon"
+            />
+
             <input
               type="text"
               value={historySearch}
-              onChange={(e) => setHistorySearch(e.target.value)}
+              onChange={(e) =>
+                setHistorySearch(e.target.value)
+              }
               placeholder="Search title or message..."
               className="ntf-input ntf-input--icon"
             />
           </div>
 
           <div className="ntf-input-wrap">
-            <Filter size={15} className="ntf-input-wrap__icon" />
+            <Filter
+              size={15}
+              className="ntf-input-wrap__icon"
+            />
+
             <select
               value={filterStatus}
               onChange={(e) => {
@@ -1362,12 +1763,29 @@ const Notifications = () => {
               }}
               className="ntf-select ntf-select--icon"
             >
-              <option value="">All statuses</option>
-              <option value="scheduled">Scheduled</option>
-              <option value="sending">Sending</option>
-              <option value="sent">Sent</option>
-              <option value="failed">Failed</option>
-              <option value="cancelled">Cancelled</option>
+              <option value="">
+                All statuses
+              </option>
+
+              <option value="scheduled">
+                Scheduled
+              </option>
+
+              <option value="sending">
+                Sending
+              </option>
+
+              <option value="sent">
+                Sent
+              </option>
+
+              <option value="failed">
+                Failed
+              </option>
+
+              <option value="cancelled">
+                Cancelled
+              </option>
             </select>
           </div>
 
@@ -1379,11 +1797,25 @@ const Notifications = () => {
             }}
             className="ntf-select"
           >
-            <option value="">All audiences</option>
-            <option value="all">All users</option>
-            <option value="requestors">All requestors</option>
-            <option value="caregivers">All caregivers</option>
-            <option value="user">One user</option>
+            <option value="">
+              All audiences
+            </option>
+
+            <option value="all">
+              All users
+            </option>
+
+            <option value="requestors">
+              All requestors
+            </option>
+
+            <option value="caregivers">
+              All caregivers
+            </option>
+
+            <option value="user">
+              One user
+            </option>
           </select>
 
           <button
@@ -1414,15 +1846,24 @@ const Notifications = () => {
                 <th>Delivered</th>
                 <th>Push</th>
                 <th>Created by</th>
-                <th className="ntf-th--center">Actions</th>
+                <th className="ntf-th--center">
+                  Actions
+                </th>
               </tr>
             </thead>
 
             <tbody className="ntf-table__body">
               {historyLoading ? (
                 <tr>
-                  <td colSpan={9} className="ntf-table__state">
-                    <Loader2 size={28} className="ntf-spin ntf-state__icon" />
+                  <td
+                    colSpan={9}
+                    className="ntf-table__state"
+                  >
+                    <Loader2
+                      size={28}
+                      className="ntf-spin ntf-state__icon"
+                    />
+
                     <p className="ntf-state__text">
                       Loading notification history...
                     </p>
@@ -1430,11 +1871,18 @@ const Notifications = () => {
                 </tr>
               ) : notifications.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="ntf-table__state">
+                  <td
+                    colSpan={9}
+                    className="ntf-table__state"
+                  >
                     <div className="ntf-empty__icon">
                       <Bell size={24} />
                     </div>
-                    <p className="ntf-empty__title">No notifications found</p>
+
+                    <p className="ntf-empty__title">
+                      No notifications found
+                    </p>
+
                     <p className="ntf-empty__text">
                       Change your filters or create a new notification above.
                     </p>
@@ -1443,14 +1891,21 @@ const Notifications = () => {
               ) : (
                 notifications.map((item) => {
                   const when =
-                    item.status === "sent" ? item.sentAt : item.scheduledAt;
+                    item.status === "sent"
+                      ? item.sentAt
+                      : item.scheduledAt;
 
                   return (
-                    <tr key={item._id} className="ntf-row">
+                    <tr
+                      key={item._id}
+                      className="ntf-row"
+                    >
                       <td className="ntf-cell ntf-cell--title">
                         <button
                           type="button"
-                          onClick={() => openDetails(item)}
+                          onClick={() =>
+                            openDetails(item)
+                          }
                           className="ntf-link"
                         >
                           {item.title}
@@ -1458,17 +1913,24 @@ const Notifications = () => {
                       </td>
 
                       <td className="ntf-cell ntf-cell--message">
-                        <p className="ntf-cell__clamp">{item.message}</p>
+                        <p className="ntf-cell__clamp">
+                          {item.message}
+                        </p>
                       </td>
 
                       <td className="ntf-cell">
                         <span className="ntf-audience-chip">
-                          {getAudienceLabel(item.audience, item.targetUser)}
+                          {getAudienceLabel(
+                            item.audience,
+                            item.targetUser
+                          )}
                         </span>
                       </td>
 
                       <td className="ntf-cell">
-                        <StatusBadge status={item.status} />
+                        <StatusBadge
+                          status={item.status}
+                        />
                       </td>
 
                       <td className="ntf-cell ntf-cell--muted">
@@ -1477,20 +1939,38 @@ const Notifications = () => {
 
                       <td className="ntf-cell">
                         <p className="ntf-delivered">
-                          {formatNumber(item.stats?.inboxDelivered)}
-                          <span className="ntf-delivered__sep">/</span>
-                          {formatNumber(item.stats?.recipients)}
+                          {formatNumber(
+                            item.stats?.inboxDelivered
+                          )}
+
+                          <span className="ntf-delivered__sep">
+                            /
+                          </span>
+
+                          {formatNumber(
+                            item.stats?.recipients
+                          )}
                         </p>
                       </td>
 
                       <td className="ntf-cell">
                         <div className="ntf-push-stat">
                           <span className="ntf-push-stat__ok">
-                            {formatNumber(item.stats?.pushSuccess)} ok
+                            {formatNumber(
+                              item.stats?.pushSuccess
+                            )}{" "}
+                            ok
                           </span>
-                          <span className="ntf-push-stat__sep">|</span>
+
+                          <span className="ntf-push-stat__sep">
+                            |
+                          </span>
+
                           <span className="ntf-push-stat__fail">
-                            {formatNumber(item.stats?.pushFailed)} failed
+                            {formatNumber(
+                              item.stats?.pushFailed
+                            )}{" "}
+                            failed
                           </span>
                         </div>
                       </td>
@@ -1505,7 +1985,9 @@ const Notifications = () => {
                             type="button"
                             title="View details"
                             aria-label="View notification details"
-                            onClick={() => openDetails(item)}
+                            onClick={() =>
+                              openDetails(item)
+                            }
                             className="ntf-icon-btn ntf-icon-btn--view"
                           >
                             <Eye size={16} />
@@ -1517,7 +1999,9 @@ const Notifications = () => {
                                 type="button"
                                 title="Edit"
                                 aria-label="Edit scheduled notification"
-                                onClick={() => openEdit(item)}
+                                onClick={() =>
+                                  openEdit(item)
+                                }
                                 className="ntf-icon-btn ntf-icon-btn--edit"
                               >
                                 <Pencil size={16} />
@@ -1527,7 +2011,9 @@ const Notifications = () => {
                                 type="button"
                                 title="Cancel"
                                 aria-label="Cancel scheduled notification"
-                                onClick={() => handleCancel(item)}
+                                onClick={() =>
+                                  handleCancel(item)
+                                }
                                 className="ntf-icon-btn ntf-icon-btn--danger"
                               >
                                 <X size={16} />
@@ -1549,16 +2035,24 @@ const Notifications = () => {
         <div className="ntf-pagination">
           <p className="ntf-pagination__info">
             Showing{" "}
+
             <strong className="ntf-pagination__strong">
               {pagination.total === 0
                 ? 0
                 : (page - 1) * pagination.limit + 1}
             </strong>
+
             {" - "}
+
             <strong className="ntf-pagination__strong">
-              {Math.min(page * pagination.limit, pagination.total)}
+              {Math.min(
+                page * pagination.limit,
+                pagination.total
+              )}
             </strong>
+
             {" of "}
+
             <strong className="ntf-pagination__strong">
               {formatNumber(pagination.total)}
             </strong>
@@ -1567,20 +2061,30 @@ const Notifications = () => {
           <div className="ntf-pagination__controls">
             <button
               type="button"
-              disabled={!canGoPrevious || historyLoading}
-              onClick={() => setPage((previous) => previous - 1)}
+              disabled={
+                !canGoPrevious || historyLoading
+              }
+              onClick={() =>
+                setPage((previous) => previous - 1)
+              }
               className="ntf-btn ntf-btn--ghost ntf-btn--sm"
             >
               <ChevronLeft size={16} />
               Previous
             </button>
 
-            <span className="ntf-pagination__page">{page}</span>
+            <span className="ntf-pagination__page">
+              {page}
+            </span>
 
             <button
               type="button"
-              disabled={!canGoNext || historyLoading}
-              onClick={() => setPage((previous) => previous + 1)}
+              disabled={
+                !canGoNext || historyLoading
+              }
+              onClick={() =>
+                setPage((previous) => previous + 1)
+              }
               className="ntf-btn ntf-btn--ghost ntf-btn--sm"
             >
               Next
@@ -1598,7 +2102,9 @@ const Notifications = () => {
             type="button"
             aria-label="Close notification details"
             className="ntf-overlay__backdrop"
-            onClick={() => setShowDetails(false)}
+            onClick={() =>
+              setShowDetails(false)
+            }
           />
 
           <div className="ntf-drawer">
@@ -1606,7 +2112,10 @@ const Notifications = () => {
 
             <div className="ntf-drawer__head">
               <div>
-                <h2 className="ntf-drawer__title">Notification details</h2>
+                <h2 className="ntf-drawer__title">
+                  Notification details
+                </h2>
+
                 <p className="ntf-drawer__sub">
                   Complete notification information
                 </p>
@@ -1614,7 +2123,9 @@ const Notifications = () => {
 
               <button
                 type="button"
-                onClick={() => setShowDetails(false)}
+                onClick={() =>
+                  setShowDetails(false)
+                }
                 className="ntf-icon-btn"
                 aria-label="Close details"
               >
@@ -1627,8 +2138,14 @@ const Notifications = () => {
             <div className="ntf-drawer__body">
               {detailsLoading ? (
                 <div className="ntf-drawer__state">
-                  <Loader2 size={28} className="ntf-spin ntf-state__icon" />
-                  <p className="ntf-state__text">Loading details...</p>
+                  <Loader2
+                    size={28}
+                    className="ntf-spin ntf-state__icon"
+                  />
+
+                  <p className="ntf-state__text">
+                    Loading details...
+                  </p>
                 </div>
               ) : selectedNotification ? (
                 <>
@@ -1636,8 +2153,15 @@ const Notifications = () => {
 
                   <div className="ntf-detail-message">
                     <div className="ntf-detail-message__top">
-                      <span className="ntf-detail-message__tag">Message</span>
-                      <StatusBadge status={selectedNotification.status} />
+                      <span className="ntf-detail-message__tag">
+                        Message
+                      </span>
+
+                      <StatusBadge
+                        status={
+                          selectedNotification.status
+                        }
+                      />
                     </div>
 
                     <h3 className="ntf-detail-message__title">
@@ -1658,7 +2182,9 @@ const Notifications = () => {
                     </h3>
 
                     <div className="ntf-detail-box">
-                      <p className="ntf-detail-box__label">Sent to</p>
+                      <p className="ntf-detail-box__label">
+                        Sent to
+                      </p>
 
                       <p className="ntf-detail-box__value">
                         {getAudienceLabel(
@@ -1673,18 +2199,22 @@ const Notifications = () => {
                             <strong>Name:</strong>{" "}
                             {selectedNotification.targetUser.name}
                           </p>
+
                           <p className="ntf-detail-box__row">
                             <strong>Email:</strong>{" "}
                             {selectedNotification.targetUser.email || "—"}
                           </p>
+
                           <p className="ntf-detail-box__row">
                             <strong>Phone:</strong>{" "}
                             {selectedNotification.targetUser.phone || "—"}
                           </p>
+
                           <p className="ntf-detail-box__row">
                             <strong>Public ID:</strong>{" "}
                             {selectedNotification.targetUser.publicId || "—"}
                           </p>
+
                           <p className="ntf-detail-box__row">
                             <strong>Role:</strong>{" "}
                             {selectedNotification.targetUser.role || "—"}
@@ -1694,7 +2224,7 @@ const Notifications = () => {
                     </div>
                   </div>
 
-                  {/* DELIVERY STATS */}
+                  {/* DELIVERY STATISTICS */}
 
                   <div className="ntf-detail-block">
                     <h3 className="ntf-detail-block__title">
@@ -1706,31 +2236,36 @@ const Notifications = () => {
                       {[
                         {
                           label: "Recipients",
-                          value: selectedNotification.stats?.recipients,
+                          value:
+                            selectedNotification.stats?.recipients,
                           icon: Users,
                           tone: "blue",
                         },
                         {
                           label: "Inbox delivered",
-                          value: selectedNotification.stats?.inboxDelivered,
+                          value:
+                            selectedNotification.stats?.inboxDelivered,
                           icon: Inbox,
                           tone: "green",
                         },
                         {
                           label: "Push users",
-                          value: selectedNotification.stats?.pushUsers,
+                          value:
+                            selectedNotification.stats?.pushUsers,
                           icon: Smartphone,
                           tone: "violet",
                         },
                         {
                           label: "Push success",
-                          value: selectedNotification.stats?.pushSuccess,
+                          value:
+                            selectedNotification.stats?.pushSuccess,
                           icon: CheckCircle2,
                           tone: "green",
                         },
                         {
                           label: "Push failed",
-                          value: selectedNotification.stats?.pushFailed,
+                          value:
+                            selectedNotification.stats?.pushFailed,
                           icon: AlertCircle,
                           tone: "red",
                         },
@@ -1746,6 +2281,7 @@ const Notifications = () => {
                               <p className="ntf-detail-stat__label">
                                 {stat.label}
                               </p>
+
                               <span
                                 className={`ntf-detail-stat__icon ntf-detail-stat__icon--${stat.tone}`}
                               >
@@ -1770,6 +2306,7 @@ const Notifications = () => {
                         <AlertCircle size={17} />
                         Last error
                       </div>
+
                       <p className="ntf-error-box__text">
                         {selectedNotification.lastError}
                       </p>
@@ -1788,6 +2325,7 @@ const Notifications = () => {
                       <p className="ntf-detail-box__value">
                         {selectedNotification.createdBy?.name || "—"}
                       </p>
+
                       <p className="ntf-detail-box__label">
                         {selectedNotification.createdBy?.email || "—"}
                       </p>
@@ -1806,27 +2344,33 @@ const Notifications = () => {
                       {[
                         {
                           label: "Created",
-                          value: selectedNotification.createdAt,
+                          value:
+                            selectedNotification.createdAt,
                         },
                         {
                           label: "Scheduled for",
-                          value: selectedNotification.scheduledAt,
+                          value:
+                            selectedNotification.scheduledAt,
                         },
                         {
                           label: "Sending started",
-                          value: selectedNotification.sendStartedAt,
+                          value:
+                            selectedNotification.sendStartedAt,
                         },
                         {
                           label: "Sent",
-                          value: selectedNotification.sentAt,
+                          value:
+                            selectedNotification.sentAt,
                         },
                         {
                           label: "Cancelled",
-                          value: selectedNotification.cancelledAt,
+                          value:
+                            selectedNotification.cancelledAt,
                         },
                         {
                           label: "Last updated",
-                          value: selectedNotification.updatedAt,
+                          value:
+                            selectedNotification.updatedAt,
                         },
                       ].map((time) => (
                         <div
@@ -1836,9 +2380,11 @@ const Notifications = () => {
                           }`}
                         >
                           <span className="ntf-timeline__dot" />
+
                           <span className="ntf-timeline__label">
                             {time.label}
                           </span>
+
                           <span className="ntf-timeline__value">
                             {formatDate(time.value)}
                           </span>
@@ -1872,7 +2418,9 @@ const Notifications = () => {
 
                 <button
                   type="button"
-                  onClick={() => handleCancel(selectedNotification)}
+                  onClick={() =>
+                    handleCancel(selectedNotification)
+                  }
                   className="ntf-btn ntf-btn--danger ntf-btn--flex"
                 >
                   <X size={16} />
@@ -1891,7 +2439,10 @@ const Notifications = () => {
           <div className="ntf-modal">
             <div className="ntf-modal__head">
               <div>
-                <h2 className="ntf-modal__title">Edit notification</h2>
+                <h2 className="ntf-modal__title">
+                  Edit notification
+                </h2>
+
                 <p className="ntf-modal__sub">
                   Update this message before sending starts.
                 </p>
@@ -1899,7 +2450,9 @@ const Notifications = () => {
 
               <button
                 type="button"
-                onClick={() => setEditingNotification(null)}
+                onClick={() =>
+                  setEditingNotification(null)
+                }
                 className="ntf-icon-btn"
                 aria-label="Close edit modal"
               >
@@ -1910,22 +2463,32 @@ const Notifications = () => {
             <div className="ntf-modal__body">
               <div className="ntf-field">
                 <div className="ntf-field__head">
-                  <label className="ntf-label">Title</label>
-                  <span className="ntf-counter">{editTitle.length}/100</span>
+                  <label className="ntf-label">
+                    Title
+                  </label>
+
+                  <span className="ntf-counter">
+                    {editTitle.length}/100
+                  </span>
                 </div>
 
                 <input
                   type="text"
                   maxLength={100}
                   value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
+                  onChange={(e) =>
+                    setEditTitle(e.target.value)
+                  }
                   className="ntf-input"
                 />
               </div>
 
               <div className="ntf-field">
                 <div className="ntf-field__head">
-                  <label className="ntf-label">Message</label>
+                  <label className="ntf-label">
+                    Message
+                  </label>
+
                   <span className="ntf-counter">
                     {editMessage.length}/1000
                   </span>
@@ -1935,20 +2498,26 @@ const Notifications = () => {
                   rows={5}
                   maxLength={1000}
                   value={editMessage}
-                  onChange={(e) => setEditMessage(e.target.value)}
+                  onChange={(e) =>
+                    setEditMessage(e.target.value)
+                  }
                   className="ntf-input ntf-textarea"
                 />
               </div>
 
               <div className="ntf-field">
-                <label className="ntf-label">Scheduled date and time</label>
+                <label className="ntf-label">
+                  Scheduled date and time
+                </label>
 
                 <input
                   type="datetime-local"
                   value={editScheduledAt}
                   min={getMinimumScheduleTime()}
                   max={getMaximumScheduleTime()}
-                  onChange={(e) => setEditScheduledAt(e.target.value)}
+                  onChange={(e) =>
+                    setEditScheduledAt(e.target.value)
+                  }
                   className="ntf-input"
                 />
 
@@ -1965,7 +2534,9 @@ const Notifications = () => {
               <div className="ntf-modal__foot">
                 <button
                   type="button"
-                  onClick={() => setEditingNotification(null)}
+                  onClick={() =>
+                    setEditingNotification(null)
+                  }
                   disabled={savingEdit}
                   className="ntf-btn ntf-btn--ghost ntf-btn--flex"
                 >
@@ -1980,7 +2551,10 @@ const Notifications = () => {
                 >
                   {savingEdit ? (
                     <>
-                      <Loader2 size={16} className="ntf-spin" />
+                      <Loader2
+                        size={16}
+                        className="ntf-spin"
+                      />
                       Saving...
                     </>
                   ) : (
