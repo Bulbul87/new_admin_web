@@ -29,6 +29,8 @@ import {
   uploadAdminProfilePhoto,
   getSignedMediaUrl
 } from "../service/admin.service";
+import { createAdminBroadcast } from "../service/adminbroadcastservice";
+import { serviceApi } from "../service/service_catlog";
 
 import "../css/requester.css";
 import { toast } from "react-toastify/unstyled";
@@ -197,8 +199,190 @@ const RequesterDetails: React.FC = () => {
 
   const [photoUploading, setPhotoUploading] = useState(false);
 const [photoPreview, setPhotoPreview] = useState("");
+// CREATE BROADCAST STATES
+const [showBroadcastModal, setShowBroadcastModal] = useState(false);
+const [broadcastLoading, setBroadcastLoading] = useState(false);
+const [broadcastServicesLoading, setBroadcastServicesLoading] = useState(false);
+const [broadcastServices, setBroadcastServices] = useState<any[]>([]);
+
+const [broadcastForm, setBroadcastForm] = useState({
+  serviceId: "",
+  scheduledDate: "",
+  startTime: "",
+  endTime: "",
+  duration: "60",
+  street: "",
+  city: "",
+  state: "",
+  zipCode: "",
+  country: "USA",
+  tasks: "",
+  radius: "25",
+  specialInstructions: "",
+});
 
 
+const openBroadcastModal = async () => {
+  const address = requester?.address || {};
+
+  setBroadcastForm({
+    serviceId: "",
+    scheduledDate: "",
+    startTime: "",
+    endTime: "",
+    duration: "60",
+    street: address.street || "",
+    city: address.city || "",
+    state: address.state || "",
+    zipCode: address.zipCode || "",
+    country: address.country || "USA",
+    tasks: "",
+    radius: "25",
+    specialInstructions: "",
+  });
+
+  setShowBroadcastModal(true);
+
+  try {
+    setBroadcastServicesLoading(true);
+
+    const response: any = await serviceApi.getServiceCatalog({ isActive: true });
+    const result = response?.data ?? response;
+    const categories = Array.isArray(result?.categories) ? result.categories : [];
+
+    const services = categories.flatMap((category: any) =>
+      (Array.isArray(category?.services) ? category.services : [])
+        .filter((service: any) => service.isActive !== false)
+        .map((service: any) => ({
+          ...service,
+          categoryId: category.categoryId || category._id || "",
+          categoryName: category.categoryName || "",
+        }))
+    );
+
+    setBroadcastServices(services);
+
+    if (!services.length) {
+      toast.error("No active services found in Service Catalog.");
+    }
+  } catch (error: any) {
+    console.error("Failed to load broadcast services:", error);
+    toast.error(error?.message || "Unable to load services.");
+  } finally {
+    setBroadcastServicesLoading(false);
+  }
+};
+
+const handleBroadcastInputChange = (
+  event: React.ChangeEvent<
+    HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+  >
+) => {
+  const { name, value } = event.target;
+
+  setBroadcastForm((previous) => ({
+    ...previous,
+    [name]: value,
+  }));
+};
+
+const handleCreateBroadcast = async (event: React.FormEvent) => {
+  event.preventDefault();
+
+  if (!id || broadcastLoading) return;
+
+  const { serviceId, scheduledDate, startTime, endTime } = broadcastForm;
+
+  if (!serviceId) return void toast.error("Please select a service.");
+  if (!scheduledDate) return void toast.error("Please select a scheduled date.");
+  if (!startTime || !endTime) {
+    return void toast.error("Please select start and end time.");
+  }
+  if (endTime <= startTime) {
+    return void toast.error("End time must be later than start time.");
+  }
+
+  const duration = Number(broadcastForm.duration);
+
+  if (!Number.isFinite(duration) || duration <= 0) {
+    return void toast.error("Please enter a valid duration.");
+  }
+
+  const selectedService = broadcastServices.find(
+    (service: any) =>
+      String(service._id || service.servId) === String(serviceId)
+  );
+
+  if (!selectedService) {
+    return void toast.error("Selected service not found.");
+  }
+
+  const coords = requester?.location?.coordinates;
+
+  if (
+    !Array.isArray(coords) ||
+    coords.length !== 2 ||
+    (Number(coords[0]) === 0 && Number(coords[1]) === 0)
+  ) {
+    return void toast.error("Requester ki map location saved nahi hai.");
+  }
+
+  try {
+    setBroadcastLoading(true);
+
+    const fullAddress = [
+      broadcastForm.street,
+      broadcastForm.city,
+      broadcastForm.state,
+      broadcastForm.zipCode,
+      broadcastForm.country,
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    const extraNotes = [
+      broadcastForm.tasks.trim(),
+      broadcastForm.specialInstructions.trim(),
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const response: any = await createAdminBroadcast({
+      requesterId: id,
+      serviceId: selectedService.categoryId,
+      scheduledDate,
+      scheduledTime: { start: startTime, end: endTime },
+      duration,
+      location: {
+        address: fullAddress,
+        city: broadcastForm.city,
+        state: broadcastForm.state,
+        zipCode: broadcastForm.zipCode,
+        country: broadcastForm.country,
+        coordinates: [Number(coords[0]), Number(coords[1])],
+      },
+      tasks: [selectedService.name],
+      specialInstructions: extraNotes,
+      radius: Number(broadcastForm.radius) || 25,
+    });
+
+    if (response?.success === false) {
+      throw new Error(response?.message || "Broadcast creation failed.");
+    }
+
+    toast.success(response?.message || "Broadcast created successfully.");
+    setShowBroadcastModal(false);
+  } catch (error: any) {
+    console.error("Create broadcast error:", error);
+    toast.error(
+      error?.response?.data?.message ||
+        error?.message ||
+        "Unable to create broadcast."
+    );
+  } finally {
+    setBroadcastLoading(false);
+  }
+};
 const handleViewPOA = async () => {
   try {
     const fileUrl = requester?.powerOfAttorney?.fileUrl;
@@ -1637,7 +1821,346 @@ const renderObject = (
     <Pencil size={17} />
     Edit Profile
   </button>
+
+  <button
+  type="button"
+  onClick={openBroadcastModal}
+  style={{
+    display: "flex",
+    alignItems: "center",
+    gap: 9,
+    padding: "12px 22px",
+    border: "none",
+    borderRadius: 12,
+    background: "#14344A",
+    color: "#fff",
+    fontWeight: 700,
+    cursor: "pointer",
+    boxShadow: "0 4px 12px rgba(20,52,74,0.12)",
+  }}
+>
+  <CalendarDays size={17} />
+  Create Broadcast
+</button>
 </div>
+
+{/* CREATE BROADCAST MODAL */}
+{showBroadcastModal && (
+  <div
+    onClick={() => {
+      if (!broadcastLoading) setShowBroadcastModal(false);
+    }}
+    style={{
+      position: "fixed",
+      inset: 0,
+      zIndex: 10001,
+      background: "rgba(15,23,42,0.65)",
+      backdropFilter: "blur(4px)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20,
+    }}
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={(event) => event.stopPropagation()}
+      style={{
+        width: "100%",
+        maxWidth: 850,
+        maxHeight: "90vh",
+        overflow: "hidden",
+        display: "flex",
+        flexDirection: "column",
+        background: "#fff",
+        borderRadius: 20,
+        boxShadow: "0 25px 70px rgba(0,0,0,0.3)",
+      }}
+    >
+      {/* HEADER */}
+      <div
+        style={{
+          padding: "20px 25px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          borderBottom: "1px solid #e8edf3",
+        }}
+      >
+        <div>
+          <h3 style={{ color: "#14344A", margin: 0, fontWeight: 800 }}>
+            Create Broadcast
+          </h3>
+          <p style={{ color: "#64748b", fontSize: 13, margin: "5px 0 0" }}>
+            Create a broadcast request for {fullName || "this requester"}.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={broadcastLoading}
+          onClick={() => setShowBroadcastModal(false)}
+          style={{
+            border: "none",
+            background: "#f1f5f9",
+            borderRadius: 9,
+            width: 38,
+            height: 38,
+            cursor: "pointer",
+          }}
+        >
+          <X size={19} />
+        </button>
+      </div>
+
+      {/* FORM */}
+      <form
+        onSubmit={handleCreateBroadcast}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          minHeight: 0,
+          overflow: "hidden",
+          flex: 1,
+        }}
+      >
+        <div style={{ padding: 25, overflowY: "auto", flex: 1 }}>
+          {/* REQUESTER */}
+          <div style={{ marginBottom: 20 }}>
+            <label style={fieldLabelStyle}>Requester</label>
+            <input
+              value={`${fullName} (${id})`}
+              readOnly
+              style={{ ...inputStyle, background: "#f1f5f9" }}
+            />
+          </div>
+
+          {/* SERVICE */}
+          <div style={{ marginBottom: 20 }}>
+            <label style={fieldLabelStyle}>Select Service *</label>
+            <select
+              name="serviceId"
+              value={broadcastForm.serviceId}
+              onChange={handleBroadcastInputChange}
+              required
+              style={inputStyle}
+              disabled={broadcastServicesLoading}
+            >
+              <option value="">
+                {broadcastServicesLoading
+                  ? "Loading services..."
+                  : "Select a service"}
+              </option>
+
+              {broadcastServices.map((service: any, index: number) => {
+                const serviceId = service._id || service.servId;
+
+                return (
+                  <option
+                    key={serviceId || index}
+                    value={serviceId}
+                  >
+                    {service.categoryName
+                      ? `${service.categoryName} - ${service.name}`
+                      : service.name}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          {/* SCHEDULE */}
+          <h4 style={{ color: "#14344A", fontWeight: 700, marginBottom: 15 }}>
+            Schedule Information
+          </h4>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
+              gap: 16,
+              marginBottom: 22,
+            }}
+          >
+            <div>
+              <label style={fieldLabelStyle}>Scheduled Date *</label>
+              <input
+                type="date"
+                name="scheduledDate"
+                min={new Date().toLocaleDateString("en-CA")}
+                value={broadcastForm.scheduledDate}
+                onChange={handleBroadcastInputChange}
+                required
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={fieldLabelStyle}>Start Time *</label>
+              <input
+                type="time"
+                name="startTime"
+                value={broadcastForm.startTime}
+                onChange={handleBroadcastInputChange}
+                required
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={fieldLabelStyle}>End Time *</label>
+              <input
+                type="time"
+                name="endTime"
+                value={broadcastForm.endTime}
+                onChange={handleBroadcastInputChange}
+                required
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={fieldLabelStyle}>Duration (Minutes) *</label>
+              <input
+                type="number"
+                name="duration"
+                min="1"
+                value={broadcastForm.duration}
+                onChange={handleBroadcastInputChange}
+                required
+                style={inputStyle}
+              />
+            </div>
+          </div>
+
+          {/* LOCATION */}
+          <h4 style={{ color: "#14344A", fontWeight: 700, marginBottom: 15 }}>
+            Service Location
+          </h4>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
+              gap: 16,
+              marginBottom: 22,
+            }}
+          >
+            {(
+              [
+                ["Street Address", "street"],
+                ["City", "city"],
+                ["State", "state"],
+                ["ZIP Code", "zipCode"],
+                ["Country", "country"],
+              ] as const
+            ).map(([label, name]) => (
+              <div key={name}>
+                <label style={fieldLabelStyle}>{label}</label>
+                <input
+                  name={name}
+                  value={broadcastForm[name]}
+                  onChange={handleBroadcastInputChange}
+                  style={inputStyle}
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* TASKS */}
+          <div style={{ marginBottom: 18 }}>
+            <label style={fieldLabelStyle}>Tasks</label>
+            <textarea
+              name="tasks"
+              value={broadcastForm.tasks}
+              onChange={handleBroadcastInputChange}
+              rows={3}
+              placeholder="Enter each task on a separate line"
+              style={{ ...inputStyle, resize: "vertical" }}
+            />
+          </div>
+
+          {/* RADIUS */}
+          <div style={{ marginBottom: 18 }}>
+            <label style={fieldLabelStyle}>Broadcast Radius (Miles)</label>
+            <input
+              type="number"
+              name="radius"
+              min="1"
+              value={broadcastForm.radius}
+              onChange={handleBroadcastInputChange}
+              style={inputStyle}
+            />
+          </div>
+
+          {/* INSTRUCTIONS */}
+          <div>
+            <label style={fieldLabelStyle}>Special Instructions</label>
+            <textarea
+              name="specialInstructions"
+              value={broadcastForm.specialInstructions}
+              onChange={handleBroadcastInputChange}
+              rows={4}
+              maxLength={500}
+              placeholder="Enter any additional instructions..."
+              style={{ ...inputStyle, resize: "vertical" }}
+            />
+            <p style={{ color: "#94a3b8", fontSize: 11, textAlign: "right" }}>
+              {broadcastForm.specialInstructions.length}/500
+            </p>
+          </div>
+        </div>
+
+        {/* FOOTER */}
+        <div
+          style={{
+            padding: "16px 25px",
+            display: "flex",
+            justifyContent: "flex-end",
+            gap: 12,
+            borderTop: "1px solid #e8edf3",
+          }}
+        >
+          <button
+            type="button"
+            disabled={broadcastLoading}
+            onClick={() => setShowBroadcastModal(false)}
+            style={{
+              padding: "11px 20px",
+              border: "1px solid #cbd5e1",
+              borderRadius: 10,
+              background: "#fff",
+              color: "#475569",
+              cursor: "pointer",
+              fontWeight: 600,
+            }}
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            disabled={broadcastLoading || broadcastServicesLoading}
+            style={{
+              padding: "11px 22px",
+              border: "none",
+              borderRadius: 10,
+              background: "#14344A",
+              color: "#fff",
+              fontWeight: 700,
+              cursor: "pointer",
+              opacity:
+                broadcastLoading || broadcastServicesLoading ? 0.7 : 1,
+            }}
+          >
+            {broadcastLoading ? "Creating..." : "Create Broadcast"}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+)}
 
      
 {/* EDIT PROFILE MODAL */}
