@@ -59,9 +59,9 @@ interface RequesterForm {
   occupation: string;
   medicalNote: string;
   allergies: string;
-basicCareInformation: any;
-requestorHomeServices: any[];
-requestorCarePreferences: any[];
+  basicCareInformation: any;
+  requestorHomeServices: any[];
+  requestorCarePreferences: any[];
 }
 
 const emptyForm: RequesterForm = {
@@ -85,8 +85,8 @@ const emptyForm: RequesterForm = {
   medicalNote: "",
   allergies: "",
   basicCareInformation: {},
-requestorHomeServices: [],
-requestorCarePreferences: [],
+  requestorHomeServices: [],
+  requestorCarePreferences: [],
 };
 
 const UserAvatar: React.FC<UserAvatarProps> = ({ profileImage }) => {
@@ -163,9 +163,8 @@ const getDocumentUrl = (fileUrl?: string) => {
     return fileUrl;
   }
 
-  return `https://api.senioramerica.us${
-    fileUrl.startsWith("/") ? "" : "/"
-  }${fileUrl}`;
+  return `https://api.senioramerica.us${fileUrl.startsWith("/") ? "" : "/"
+    }${fileUrl}`;
 };
 
 const cloneData = <T,>(value: T): T => {
@@ -178,7 +177,7 @@ const RequesterDetails: React.FC = () => {
   const { id } = useParams();
 
   const [requester, setRequester] = useState<any>(null);
- 
+
   const [loading, setLoading] = useState(true);
 
   // Edit profile states
@@ -198,218 +197,314 @@ const RequesterDetails: React.FC = () => {
   const [totalReviewCount, setTotalReviewCount] = useState(0);
 
   const [photoUploading, setPhotoUploading] = useState(false);
-const [photoPreview, setPhotoPreview] = useState("");
-// CREATE BROADCAST STATES
-const [showBroadcastModal, setShowBroadcastModal] = useState(false);
-const [broadcastLoading, setBroadcastLoading] = useState(false);
-const [broadcastServicesLoading, setBroadcastServicesLoading] = useState(false);
-const [broadcastServices, setBroadcastServices] = useState<any[]>([]);
+  const [photoPreview, setPhotoPreview] = useState("");
+  // CREATE BROADCAST STATES
+  const [showBroadcastModal, setShowBroadcastModal] = useState(false);
+  const [broadcastLoading, setBroadcastLoading] = useState(false);
+  const [broadcastServicesLoading, setBroadcastServicesLoading] = useState(false);
+  const [broadcastServices, setBroadcastServices] = useState<any[]>([]);
 
-const [broadcastForm, setBroadcastForm] = useState({
-  serviceId: "",
-  scheduledDate: "",
-  startTime: "",
-  endTime: "",
-  duration: "60",
-  street: "",
-  city: "",
-  state: "",
-  zipCode: "",
-  country: "USA",
-  tasks: "",
-  radius: "25",
-  specialInstructions: "",
-});
-
-
-const openBroadcastModal = async () => {
-  const address = requester?.address || {};
-
-  setBroadcastForm({
-    serviceId: "",
+  const [broadcastForm, setBroadcastForm] = useState({
+    serviceIds: [] as string[],
+    serviceHours: {} as Record<string, string>,
     scheduledDate: "",
     startTime: "",
     endTime: "",
     duration: "60",
-    street: address.street || "",
-    city: address.city || "",
-    state: address.state || "",
-    zipCode: address.zipCode || "",
-    country: address.country || "USA",
+    street: "",
+    city: "",
+    state: "",
+    zipCode: "",
+    country: "USA",
     tasks: "",
     radius: "25",
     specialInstructions: "",
   });
 
-  setShowBroadcastModal(true);
+  const calculateDuration = (startTime: string, endTime: string): number => {
+    if (!startTime || !endTime) return 0;
 
-  try {
-    setBroadcastServicesLoading(true);
+    const [startHours, startMinutes] = startTime.split(":").map(Number);
+    const [endHours, endMinutes] = endTime.split(":").map(Number);
 
-    const response: any = await serviceApi.getServiceCatalog({ isActive: true });
-    const result = response?.data ?? response;
-    const categories = Array.isArray(result?.categories) ? result.categories : [];
+    const startTotalMinutes = startHours * 60 + startMinutes;
+    const endTotalMinutes = endHours * 60 + endMinutes;
 
-    const services = categories.flatMap((category: any) =>
-      (Array.isArray(category?.services) ? category.services : [])
-        .filter((service: any) => service.isActive !== false)
-        .map((service: any) => ({
-          ...service,
-          categoryId: category.categoryId || category._id || "",
-          categoryName: category.categoryName || "",
-        }))
+    const difference = endTotalMinutes - startTotalMinutes;
+
+    return difference > 0 ? difference : 0;
+  };
+  useEffect(() => {
+    const calculatedDuration = calculateDuration(
+      broadcastForm.startTime,
+      broadcastForm.endTime
     );
 
-    setBroadcastServices(services);
+    setBroadcastForm((previous) => ({
+      ...previous,
+      duration: String(calculatedDuration),
+    }));
+  }, [broadcastForm.startTime, broadcastForm.endTime]);
 
-    if (!services.length) {
-      toast.error("No active services found in Service Catalog.");
-    }
-  } catch (error: any) {
-    console.error("Failed to load broadcast services:", error);
-    toast.error(error?.message || "Unable to load services.");
-  } finally {
-    setBroadcastServicesLoading(false);
-  }
-};
+  const openBroadcastModal = async () => {
+    const address = requester?.address || {};
 
-const handleBroadcastInputChange = (
-  event: React.ChangeEvent<
-    HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-  >
-) => {
-  const { name, value } = event.target;
-
-  setBroadcastForm((previous) => ({
-    ...previous,
-    [name]: value,
-  }));
-};
-
-const handleCreateBroadcast = async (event: React.FormEvent) => {
-  event.preventDefault();
-
-  if (!id || broadcastLoading) return;
-
-  const { serviceId, scheduledDate, startTime, endTime } = broadcastForm;
-
-  if (!serviceId) return void toast.error("Please select a service.");
-  if (!scheduledDate) return void toast.error("Please select a scheduled date.");
-  if (!startTime || !endTime) {
-    return void toast.error("Please select start and end time.");
-  }
-  if (endTime <= startTime) {
-    return void toast.error("End time must be later than start time.");
-  }
-
-  const duration = Number(broadcastForm.duration);
-
-  if (!Number.isFinite(duration) || duration <= 0) {
-    return void toast.error("Please enter a valid duration.");
-  }
-
-  const selectedService = broadcastServices.find(
-    (service: any) =>
-      String(service._id || service.servId) === String(serviceId)
-  );
-
-  if (!selectedService) {
-    return void toast.error("Selected service not found.");
-  }
-
-  const coords = requester?.location?.coordinates;
-
-  if (
-    !Array.isArray(coords) ||
-    coords.length !== 2 ||
-    (Number(coords[0]) === 0 && Number(coords[1]) === 0)
-  ) {
-    return void toast.error("Requester ki map location saved nahi hai.");
-  }
-
-  try {
-    setBroadcastLoading(true);
-
-    const fullAddress = [
-      broadcastForm.street,
-      broadcastForm.city,
-      broadcastForm.state,
-      broadcastForm.zipCode,
-      broadcastForm.country,
-    ]
-      .filter(Boolean)
-      .join(", ");
-
-    const extraNotes = [
-      broadcastForm.tasks.trim(),
-      broadcastForm.specialInstructions.trim(),
-    ]
-      .filter(Boolean)
-      .join("\n");
-
-    const response: any = await createAdminBroadcast({
-      requesterId: id,
-      serviceId: selectedService.categoryId,
-      scheduledDate,
-      scheduledTime: { start: startTime, end: endTime },
-      duration,
-      location: {
-        address: fullAddress,
-        city: broadcastForm.city,
-        state: broadcastForm.state,
-        zipCode: broadcastForm.zipCode,
-        country: broadcastForm.country,
-        coordinates: [Number(coords[0]), Number(coords[1])],
-      },
-      tasks: [selectedService.name],
-      specialInstructions: extraNotes,
-      radius: Number(broadcastForm.radius) || 25,
+    setBroadcastForm({
+      serviceIds: [],
+      serviceHours: {},
+      scheduledDate: "",
+      startTime: "",
+      endTime: "",
+      duration: "60",
+      street: address.street || "",
+      city: address.city || "",
+      state: address.state || "",
+      zipCode: address.zipCode || "",
+      country: address.country || "USA",
+      tasks: "",
+      radius: "25",
+      specialInstructions: "",
     });
 
-    if (response?.success === false) {
-      throw new Error(response?.message || "Broadcast creation failed.");
+    setShowBroadcastModal(true);
+
+    try {
+      setBroadcastServicesLoading(true);
+
+      const response: any = await serviceApi.getServiceCatalog({ isActive: true });
+      const result = response?.data ?? response;
+      const categories = Array.isArray(result?.categories) ? result.categories : [];
+
+      const services = categories.flatMap((category: any) =>
+        (Array.isArray(category?.services) ? category.services : [])
+          .filter((service: any) => service.isActive !== false)
+          .map((service: any) => ({
+            ...service,
+            categoryId: category.categoryId || category._id || "",
+            categoryName: category.categoryName || "",
+          }))
+      );
+
+      setBroadcastServices(services);
+
+      if (!services.length) {
+        toast.error("No active services found in Service Catalog.");
+      }
+    } catch (error: any) {
+      console.error("Failed to load broadcast services:", error);
+      toast.error(error?.message || "Unable to load services.");
+    } finally {
+      setBroadcastServicesLoading(false);
+    }
+  };
+
+  const handleBroadcastInputChange = (
+    event: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
+  ) => {
+    const { name, value } = event.target;
+
+    setBroadcastForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const getServiceKey = (service: any) => String(service._id || service.servId);
+
+  // Apne catalog ke hours wale field ka naam yahan check karo
+  const getServiceHours = (service: any): number =>
+    Number(
+      service.hours ??
+      service.estimatedHours ??
+      service.defaultHours ??
+      service.minHours ??
+      1
+    ) || 1;
+
+  const findService = (key: string) =>
+    broadcastServices.find((s: any) => getServiceKey(s) === key);
+
+  const applySelection = (
+    previous: typeof broadcastForm,
+    serviceIds: string[],
+    serviceHours: Record<string, string>
+  ) => {
+    const catalogNames = new Set(broadcastServices.map((s: any) => s.name));
+
+    // Admin ke manually likhe tasks safe rahenge
+    const customTasks = previous.tasks
+      .split("\n")
+      .filter((line) => line.trim() && !catalogNames.has(line.trim()));
+
+    const selectedNames = serviceIds
+      .map((key) => findService(key)?.name)
+      .filter(Boolean);
+
+    return {
+      ...previous,
+      serviceIds,
+      serviceHours,
+      // Duration will now be calculated from Start Time and End Time.
+      tasks: [...selectedNames, ...customTasks].join("\n"),
+    };
+  };
+
+  const toggleBroadcastService = (service: any) => {
+    const key = getServiceKey(service);
+
+    setBroadcastForm((previous) => {
+      const serviceIds = previous.serviceIds.includes(key)
+        ? previous.serviceIds.filter((item) => item !== key)
+        : [...previous.serviceIds, key];
+
+      return applySelection(previous, serviceIds, {
+        ...previous.serviceHours,
+        [key]: previous.serviceHours[key] ?? String(getServiceHours(service)),
+      });
+    });
+  };
+
+  const changeServiceHours = (key: string, hours: string) => {
+    setBroadcastForm((previous) =>
+      applySelection(previous, previous.serviceIds, {
+        ...previous.serviceHours,
+        [key]: hours,
+      })
+    );
+  };
+
+  const handleCreateBroadcast = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!id || broadcastLoading) return;
+
+    const { serviceIds, serviceHours, scheduledDate, startTime, endTime } =
+      broadcastForm;
+
+    if (!serviceIds.length) {
+      return void toast.error("Please select at least one service.");
+    }
+    if (serviceIds.some((key) => !(Number(serviceHours[key]) > 0))) {
+      return void toast.error("Please enter valid hours for each service.");
+    }
+    if (!scheduledDate) return void toast.error("Please select a scheduled date.");
+    if (!startTime || !endTime) {
+      return void toast.error("Please select start and end time.");
+    }
+    if (endTime <= startTime) {
+      return void toast.error("End time must be later than start time.");
     }
 
-    toast.success(response?.message || "Broadcast created successfully.");
-    setShowBroadcastModal(false);
-  } catch (error: any) {
-    console.error("Create broadcast error:", error);
-    toast.error(
-      error?.response?.data?.message ||
+    const duration = calculateDuration(startTime, endTime);
+
+    if (duration <= 0) {
+      return void toast.error(
+        "End time must be later than start time."
+      );
+    }
+
+    const selectedServices = serviceIds.map(findService).filter(Boolean);
+
+    if (selectedServices.length !== serviceIds.length) {
+      return void toast.error("Selected service not found.");
+    }
+
+    const coords = requester?.location?.coordinates;
+
+    if (
+      !Array.isArray(coords) ||
+      coords.length !== 2 ||
+      (Number(coords[0]) === 0 && Number(coords[1]) === 0)
+    ) {
+      return void toast.error("Requester ki map location saved nahi hai.");
+    }
+
+    try {
+      setBroadcastLoading(true);
+
+      const fullAddress = [
+        broadcastForm.street,
+        broadcastForm.city,
+        broadcastForm.state,
+        broadcastForm.zipCode,
+        broadcastForm.country,
+      ]
+        .filter(Boolean)
+        .join(", ");
+
+      const response: any = await createAdminBroadcast({
+        requesterId: id,
+        serviceId: selectedServices[0].categoryId,
+        pricingLines: serviceIds.map((key) => ({
+          serviceId: key,
+          categoryId: findService(key)?.categoryId,
+          hours: Number(serviceHours[key]),
+        })),
+        scheduledDate,
+        scheduledTime: { start: startTime, end: endTime },
+        duration,
+        location: {
+          address: fullAddress,
+          city: broadcastForm.city,
+          state: broadcastForm.state,
+          zipCode: broadcastForm.zipCode,
+          country: broadcastForm.country,
+          coordinates: [Number(coords[0]), Number(coords[1])],
+        },
+        tasks: broadcastForm.tasks
+          .split("\n")
+          .map((task) => task.trim())
+          .filter(Boolean),
+        specialInstructions: broadcastForm.specialInstructions.trim(),
+        radius: Number(broadcastForm.radius) || 25,
+      });
+
+      if (response?.success === false) {
+        throw new Error(response?.message || "Broadcast creation failed.");
+      }
+
+      toast.success(response?.message || "Broadcast created successfully.");
+      setShowBroadcastModal(false);
+    } catch (error: any) {
+      console.error("Create broadcast error:", error);
+      toast.error(
+        error?.response?.data?.message ||
         error?.message ||
         "Unable to create broadcast."
-    );
-  } finally {
-    setBroadcastLoading(false);
-  }
-};
-const handleViewPOA = async () => {
-  try {
-    const fileUrl = requester?.powerOfAttorney?.fileUrl;
-
-    if (!fileUrl) {
-      toast.error("POA document not found");
-      return;
+      );
+    } finally {
+      setBroadcastLoading(false);
     }
+  };
+  const handleViewPOA = async () => {
+    try {
+      const fileUrl = requester?.powerOfAttorney?.fileUrl;
 
-    const signedUrl = await getSignedMediaUrl(fileUrl);
+      if (!fileUrl) {
+        toast.error("POA document not found");
+        return;
+      }
 
-    if (!signedUrl) {
-      toast.error("Unable to generate document link");
-      return;
+      const signedUrl = await getSignedMediaUrl(fileUrl);
+
+      if (!signedUrl) {
+        toast.error("Unable to generate document link");
+        return;
+      }
+
+      const finalUrl = signedUrl.startsWith("/")
+        ? `https://api.senioramerica.us${signedUrl}`
+        : signedUrl;
+
+      window.open(finalUrl, "_blank", "noopener,noreferrer");
+
+    } catch (error: any) {
+      console.error("POA Error:", error);
+      toast.error(error?.message || "Unable to open POA document");
     }
-
-    const finalUrl = signedUrl.startsWith("/")
-      ? `https://api.senioramerica.us${signedUrl}`
-      : signedUrl;
-
-    window.open(finalUrl, "_blank", "noopener,noreferrer");
-
-  } catch (error: any) {
-    console.error("POA Error:", error);
-    toast.error(error?.message || "Unable to open POA document");
-  }
-};
+  };
   // Populate form from requester data
   const populateForm = (user: any) => {
     const info = user?.requestorInfo || {};
@@ -423,7 +518,7 @@ const handleViewPOA = async () => {
       phone: user?.phone || "",
       gender: user?.gender || "",
       dateOfBirth: toDateInput(user?.dateOfBirth),
-    
+
 
       street: address?.street || "",
       aptSuite: address?.aptSuite || "",
@@ -438,18 +533,18 @@ const handleViewPOA = async () => {
       occupation: info?.occupation || "",
       medicalNote: info?.medicalNote || "",
       allergies: info?.allergies || "",
-    // Keep the original object and array structures.
-    basicCareInformation: cloneData(
-      info?.basicCareInformation || {}
-    ),
+      // Keep the original object and array structures.
+      basicCareInformation: cloneData(
+        info?.basicCareInformation || {}
+      ),
 
-    requestorHomeServices: cloneData(
-      user?.requestorHomeServices || []
-    ),
+      requestorHomeServices: cloneData(
+        user?.requestorHomeServices || []
+      ),
 
-    requestorCarePreferences: cloneData(
-      user?.requestorCarePreferences || []
-    ),
+      requestorCarePreferences: cloneData(
+        user?.requestorCarePreferences || []
+      ),
     });
   };
 
@@ -522,62 +617,62 @@ const handleViewPOA = async () => {
 
 
   const handleProfilePhotoUpload = async (
-  event: React.ChangeEvent<HTMLInputElement>
-) => {
-  const file = event.target.files?.[0];
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
 
-  if (!file || !id || photoUploading) return;
+    if (!file || !id || photoUploading) return;
 
-  const allowedTypes = ["image/jpeg", "image/jpg", "image/png"];
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png"];
 
-  if (!allowedTypes.includes(file.type)) {
-    window.alert("Only JPG, JPEG and PNG images are allowed.");
-    event.target.value = "";
-    return;
-  }
-
-  if (file.size > 5 * 1024 * 1024) {
-    window.alert("Image size must not exceed 5 MB.");
-    event.target.value = "";
-    return;
-  }
-
-  const previewUrl = URL.createObjectURL(file);
-
-  try {
-    setPhotoUploading(true);
-    setPhotoPreview(previewUrl);
-
-    const result = await uploadAdminProfilePhoto(id, file);
-
-    const updatedImage = result?.data?.profileImage;
-
-    if (!updatedImage) {
-      throw new Error("Profile photo URL was not returned by server.");
+    if (!allowedTypes.includes(file.type)) {
+      window.alert("Only JPG, JPEG and PNG images are allowed.");
+      event.target.value = "";
+      return;
     }
 
-    setRequester((previous: any) => ({
-      ...previous,
-      profileImage: updatedImage,
-    }));
+    if (file.size > 5 * 1024 * 1024) {
+      window.alert("Image size must not exceed 5 MB.");
+      event.target.value = "";
+      return;
+    }
 
-    setPhotoPreview("");
+    const previewUrl = URL.createObjectURL(file);
 
-    window.alert("Requester profile photo updated successfully.");
-  } catch (error: any) {
-    console.error("Profile photo upload failed:", error);
+    try {
+      setPhotoUploading(true);
+      setPhotoPreview(previewUrl);
 
-    setPhotoPreview("");
+      const result = await uploadAdminProfilePhoto(id, file);
 
-    window.alert(
-      error?.message || "Unable to upload profile photo."
-    );
-  } finally {
-    URL.revokeObjectURL(previewUrl);
-    setPhotoUploading(false);
-    event.target.value = "";
-  }
-};
+      const updatedImage = result?.data?.profileImage;
+
+      if (!updatedImage) {
+        throw new Error("Profile photo URL was not returned by server.");
+      }
+
+      setRequester((previous: any) => ({
+        ...previous,
+        profileImage: updatedImage,
+      }));
+
+      setPhotoPreview("");
+
+      window.alert("Requester profile photo updated successfully.");
+    } catch (error: any) {
+      console.error("Profile photo upload failed:", error);
+
+      setPhotoPreview("");
+
+      window.alert(
+        error?.message || "Unable to upload profile photo."
+      );
+    } finally {
+      URL.revokeObjectURL(previewUrl);
+      setPhotoUploading(false);
+      event.target.value = "";
+    }
+  };
   const handleInputChange = (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
@@ -590,246 +685,246 @@ const handleViewPOA = async () => {
   };
 
   const hiddenEditorKeys = new Set([
-  "_id",
-  "id",
-  "serviceId",
-  "__v",
-]);
+    "_id",
+    "id",
+    "serviceId",
+    "__v",
+  ]);
 
-const updateStructuredField = (
-  field: keyof RequesterForm,
-  path: (string | number)[],
-  value: any
-) => {
-  setFormData((previous) => {
-    const updated: any = cloneData(previous[field]);
+  const updateStructuredField = (
+    field: keyof RequesterForm,
+    path: (string | number)[],
+    value: any
+  ) => {
+    setFormData((previous) => {
+      const updated: any = cloneData(previous[field]);
 
-    let current = updated;
+      let current = updated;
 
-    for (let i = 0; i < path.length - 1; i++) {
-      current = current[path[i]];
-    }
+      for (let i = 0; i < path.length - 1; i++) {
+        current = current[path[i]];
+      }
 
-    current[path[path.length - 1]] = value;
+      current[path[path.length - 1]] = value;
 
-    return {
-      ...previous,
-      [field]: updated,
-    };
-  });
-};
+      return {
+        ...previous,
+        [field]: updated,
+      };
+    });
+  };
 
-const renderStructuredEditor = (
-  field: keyof RequesterForm,
-  value: any,
-  path: (string | number)[] = [],
-  depth = 0
-): React.ReactNode => {
-  // ARRAY
-  if (Array.isArray(value)) {
-    const isObjectArray = value.some(
-      (item) => item !== null && typeof item === "object"
-    );
+  const renderStructuredEditor = (
+    field: keyof RequesterForm,
+    value: any,
+    path: (string | number)[] = [],
+    depth = 0
+  ): React.ReactNode => {
+    // ARRAY
+    if (Array.isArray(value)) {
+      const isObjectArray = value.some(
+        (item) => item !== null && typeof item === "object"
+      );
 
-    // Array of strings/numbers
-    if (!isObjectArray) {
+      // Array of strings/numbers
+      if (!isObjectArray) {
+        return (
+          <div style={{ marginTop: 8 }}>
+            <textarea
+              value={value.join("\n")}
+              rows={Math.max(3, Math.min(value.length + 1, 6))}
+              placeholder="Enter one value per line"
+              onChange={(event) => {
+                const lines = event.target.value
+                  .split("\n")
+                  .filter((line) => line.trim() !== "");
+
+                const originalType = value[0];
+
+                const updatedValues =
+                  typeof originalType === "number"
+                    ? lines.map(Number)
+                    : lines;
+
+                updateStructuredField(
+                  field,
+                  path,
+                  updatedValues
+                );
+              }}
+              style={{
+                ...inputStyle,
+                resize: "vertical",
+                minHeight: 85,
+              }}
+            />
+
+            <p style={{ color: "#94a3b8", fontSize: 11, marginTop: 5 }}>
+              Enter each value on a separate line.
+            </p>
+          </div>
+        );
+      }
+
+      // Array of objects
       return (
-        <div style={{ marginTop: 8 }}>
-          <textarea
-            value={value.join("\n")}
-            rows={Math.max(3, Math.min(value.length + 1, 6))}
-            placeholder="Enter one value per line"
-            onChange={(event) => {
-              const lines = event.target.value
-                .split("\n")
-                .filter((line) => line.trim() !== "");
+        <div style={{ display: "grid", gap: 12, marginTop: 10 }}>
+          {value.map((item: any, index: number) => (
+            <div
+              key={item?._id || item?.id || index}
+              style={{
+                padding: 16,
+                background: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                borderRadius: 13,
+              }}
+            >
+              <div
+                style={{
+                  color: "#14344A",
+                  fontWeight: 700,
+                  marginBottom: 12,
+                  fontSize: 14,
+                }}
+              >
+                {item?.name ||
+                  item?.serviceName ||
+                  item?.serviceName ||
+                  `Item ${index + 1}`}
+              </div>
 
-              const originalType = value[0];
-
-              const updatedValues =
-                typeof originalType === "number"
-                  ? lines.map(Number)
-                  : lines;
-
-              updateStructuredField(
+              {renderStructuredEditor(
                 field,
-                path,
-                updatedValues
-              );
-            }}
-            style={{
-              ...inputStyle,
-              resize: "vertical",
-              minHeight: 85,
-            }}
-          />
-
-          <p style={{ color: "#94a3b8", fontSize: 11, marginTop: 5 }}>
-            Enter each value on a separate line.
-          </p>
+                item,
+                [...path, index],
+                depth + 1
+              )}
+            </div>
+          ))}
         </div>
       );
     }
 
-    // Array of objects
-    return (
-      <div style={{ display: "grid", gap: 12, marginTop: 10 }}>
-        {value.map((item: any, index: number) => (
-          <div
-            key={item?._id || item?.id || index}
-            style={{
-              padding: 16,
-              background: "#f8fafc",
-              border: "1px solid #e2e8f0",
-              borderRadius: 13,
-            }}
-          >
-            <div
-              style={{
-                color: "#14344A",
-                fontWeight: 700,
-                marginBottom: 12,
-                fontSize: 14,
-              }}
-            >
-              {item?.name ||
-                item?.serviceName ||
-                item?.serviceName ||
-                `Item ${index + 1}`}
-            </div>
-
-            {renderStructuredEditor(
-              field,
-              item,
-              [...path, index],
-              depth + 1
-            )}
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  // OBJECT
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value).filter(
-      ([key]) => !hiddenEditorKeys.has(key)
-    );
-
-    if (!entries.length) {
-      return (
-        <p style={{ color: "#94a3b8", fontSize: 13 }}>
-          No editable details available.
-        </p>
+    // OBJECT
+    if (value !== null && typeof value === "object") {
+      const entries = Object.entries(value).filter(
+        ([key]) => !hiddenEditorKeys.has(key)
       );
-    }
 
-    return (
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-          gap: 15,
-          marginTop: depth === 0 ? 0 : 10,
-        }}
-      >
-        {entries.map(([key, item]) => {
-          const nested =
-            item !== null && typeof item === "object";
+      if (!entries.length) {
+        return (
+          <p style={{ color: "#94a3b8", fontSize: 13 }}>
+            No editable details available.
+          </p>
+        );
+      }
 
-          const label = labelFor(key);
+      return (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+            gap: 15,
+            marginTop: depth === 0 ? 0 : 10,
+          }}
+        >
+          {entries.map(([key, item]) => {
+            const nested =
+              item !== null && typeof item === "object";
 
-          return (
-            <div
-              key={`${path.join("-")}-${key}`}
-              style={{
-                minWidth: 0,
-                gridColumn:
-                  nested ? "1 / -1" : undefined,
-                padding: nested ? 14 : 0,
-                background: nested ? "#fbfcfe" : "transparent",
-                border: nested ? "1px solid #e8edf3" : "none",
-                borderRadius: 11,
-              }}
-            >
-              <label style={fieldLabelStyle}>
-                {label}
-              </label>
+            const label = labelFor(key);
 
-              {nested ? (
-                renderStructuredEditor(
-                  field,
-                  item,
-                  [...path, key],
-                  depth + 1
-                )
-              ) : typeof item === "boolean" ? (
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 9,
-                    padding: 10,
-                    border: "1px solid #dbe4ec",
-                    borderRadius: 10,
-                    cursor: "pointer",
-                  }}
-                >
+            return (
+              <div
+                key={`${path.join("-")}-${key}`}
+                style={{
+                  minWidth: 0,
+                  gridColumn:
+                    nested ? "1 / -1" : undefined,
+                  padding: nested ? 14 : 0,
+                  background: nested ? "#fbfcfe" : "transparent",
+                  border: nested ? "1px solid #e8edf3" : "none",
+                  borderRadius: 11,
+                }}
+              >
+                <label style={fieldLabelStyle}>
+                  {label}
+                </label>
+
+                {nested ? (
+                  renderStructuredEditor(
+                    field,
+                    item,
+                    [...path, key],
+                    depth + 1
+                  )
+                ) : typeof item === "boolean" ? (
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 9,
+                      padding: 10,
+                      border: "1px solid #dbe4ec",
+                      borderRadius: 10,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={item}
+                      onChange={(event) =>
+                        updateStructuredField(
+                          field,
+                          [...path, key],
+                          event.target.checked
+                        )
+                      }
+                    />
+                    <span style={{ color: "#14344A", fontSize: 14 }}>
+                      {item ? "Yes" : "No"}
+                    </span>
+                  </label>
+                ) : (
+
                   <input
-                    type="checkbox"
-                    checked={item}
-                    onChange={(event) =>
+                    type={
+                      typeof item === "number"
+                        ? "number"
+                        : "text"
+                    }
+                    value={
+                      item === null || item === undefined
+                        ? ""
+                        : typeof item === "object"
+                          ? JSON.stringify(item)
+                          : String(item)
+                    }
+                    onChange={(event) => {
+                      const newValue =
+                        typeof item === "number"
+                          ? Number(event.target.value)
+                          : event.target.value;
+
                       updateStructuredField(
                         field,
                         [...path, key],
-                        event.target.checked
-                      )
-                    }
+                        newValue
+                      );
+                    }}
+                    style={inputStyle}
                   />
-                  <span style={{ color: "#14344A", fontSize: 14 }}>
-                    {item ? "Yes" : "No"}
-                  </span>
-                </label>
-              ) : (
-               
-<input
-  type={
-    typeof item === "number"
-      ? "number"
-      : "text"
-  }
-  value={
-    item === null || item === undefined
-      ? ""
-      : typeof item === "object"
-        ? JSON.stringify(item)
-        : String(item)
-  }
-  onChange={(event) => {
-    const newValue =
-      typeof item === "number"
-        ? Number(event.target.value)
-        : event.target.value;
 
-    updateStructuredField(
-      field,
-      [...path, key],
-      newValue
-    );
-  }}
-  style={inputStyle}
-/>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
 
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
-  return null;
-};
+    return null;
+  };
 
 
 
@@ -849,92 +944,92 @@ const renderStructuredEditor = (
   };
 
 
-const handleSaveProfile = async (event: React.FormEvent) => {
-  event.preventDefault();
+  const handleSaveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
 
-  if (!id || saving) return;
+    if (!id || saving) return;
 
-  try {
-    setSaving(true);
-    setFormError("");
+    try {
+      setSaving(true);
+      setFormError("");
 
-    const payload: any = {
-      firstName: formData.firstName.trim(),
-      middleName: formData.middleName.trim(),
-      lastName: formData.lastName.trim(),
-      email: formData.email.trim(),
-      phone: formData.phone.trim(),
-      gender: formData.gender,
-      dateOfBirth: formData.dateOfBirth || null,
-    
+      const payload: any = {
+        firstName: formData.firstName.trim(),
+        middleName: formData.middleName.trim(),
+        lastName: formData.lastName.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        gender: formData.gender,
+        dateOfBirth: formData.dateOfBirth || null,
 
-      address: {
-        street: formData.street.trim(),
-        aptSuite: formData.aptSuite.trim(),
-        city: formData.city.trim(),
-        state: formData.state.trim(),
-        zipCode: formData.zipCode.trim(),
-        country: formData.country.trim(),
-      },
 
-      requestorInfo: {
-        username: formData.username.trim(),
-        displayName: formData.displayName.trim(),
-        aboutYou: formData.aboutYou.trim(),
-        occupation: formData.occupation.trim(),
-        medicalNote: formData.medicalNote.trim(),
-        allergies: formData.allergies.trim(),
+        address: {
+          street: formData.street.trim(),
+          aptSuite: formData.aptSuite.trim(),
+          city: formData.city.trim(),
+          state: formData.state.trim(),
+          zipCode: formData.zipCode.trim(),
+          country: formData.country.trim(),
+        },
 
-        // Preserve the complete nested object.
-        basicCareInformation: cloneData(
-          formData.basicCareInformation
+        requestorInfo: {
+          username: formData.username.trim(),
+          displayName: formData.displayName.trim(),
+          aboutYou: formData.aboutYou.trim(),
+          occupation: formData.occupation.trim(),
+          medicalNote: formData.medicalNote.trim(),
+          allergies: formData.allergies.trim(),
+
+          // Preserve the complete nested object.
+          basicCareInformation: cloneData(
+            formData.basicCareInformation
+          ),
+        },
+
+        // Preserve complete arrays and their nested objects.
+        requestorHomeServices: cloneData(
+          formData.requestorHomeServices
         ),
-      },
 
-      // Preserve complete arrays and their nested objects.
-      requestorHomeServices: cloneData(
-        formData.requestorHomeServices
-      ),
+        requestorCarePreferences: cloneData(
+          formData.requestorCarePreferences
+        ),
+      };
 
-      requestorCarePreferences: cloneData(
-        formData.requestorCarePreferences
-      ),
-    };
+      const response = await updateRequesterProfile(id, payload);
+      const updatedProfile = extractProfile(response);
 
-    const response = await updateRequesterProfile(id, payload);
-    const updatedProfile = extractProfile(response);
+      const updatedRequester = {
+        ...requester,
+        ...payload,
+        ...(updatedProfile?._id ? updatedProfile : {}),
 
-    const updatedRequester = {
-      ...requester,
-      ...payload,
-      ...(updatedProfile?._id ? updatedProfile : {}),
+        // Preserve fields not controlled by profile editing.
+        isActive: requester?.isActive,
+        location: requester?.location,
+        liveLocation: requester?.liveLocation,
+        isEmailVerified: requester?.isEmailVerified,
+        isPhoneVerified: requester?.isPhoneVerified,
+        lastLogin: requester?.lastLogin,
+        paymentMethods: requester?.paymentMethods,
+      };
 
-      // Preserve fields not controlled by profile editing.
-      isActive: requester?.isActive,
-      location: requester?.location,
-      liveLocation: requester?.liveLocation,
-      isEmailVerified: requester?.isEmailVerified,
-      isPhoneVerified: requester?.isPhoneVerified,
-      lastLogin: requester?.lastLogin,
-      paymentMethods: requester?.paymentMethods,
-    };
+      setRequester(updatedRequester);
+      populateForm(updatedRequester);
+      setIsEditing(false);
 
-    setRequester(updatedRequester);
-    populateForm(updatedRequester);
-    setIsEditing(false);
+      window.alert("Requester profile updated successfully.");
+    } catch (error: any) {
+      console.error("Failed to update requester profile:", error);
 
-    window.alert("Requester profile updated successfully.");
-  } catch (error: any) {
-    console.error("Failed to update requester profile:", error);
-
-    setFormError(
-      error?.message ||
-      "Unable to update requester profile. Please try again."
-    );
-  } finally {
-    setSaving(false);
-  }
-};
+      setFormError(
+        error?.message ||
+        "Unable to update requester profile. Please try again."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
 
 
   // Reviews
@@ -967,12 +1062,12 @@ const handleSaveProfile = async (event: React.FormEvent) => {
 
       const totalCount = Number(
         response?.summary?.totalReviews ??
-          response?.profile?.summary?.totalReviews ??
-          response?.pagination?.total ??
-          response?.pagination?.totalReviews ??
-          response?.totalReviews ??
-          response?.total ??
-          0
+        response?.profile?.summary?.totalReviews ??
+        response?.pagination?.total ??
+        response?.pagination?.totalReviews ??
+        response?.totalReviews ??
+        response?.total ??
+        0
       );
 
       setTotalReviewCount(totalCount);
@@ -1016,16 +1111,16 @@ const handleSaveProfile = async (event: React.FormEvent) => {
     return Number.isNaN(date.getTime())
       ? "Date unavailable"
       : date.toLocaleDateString("en-US", {
-          month: "short",
-          day: "2-digit",
-          year: "numeric",
-        });
+        month: "short",
+        day: "2-digit",
+        year: "numeric",
+      });
   };
 
   // Existing object display helpers
   const hiddenKeys = new Set([
-      "_id",
-      "id",
+    "_id",
+    "id",
     "password",
     "passwordHash",
     "__v",
@@ -1085,269 +1180,269 @@ const handleSaveProfile = async (event: React.FormEvent) => {
 
 
 
-const renderObject = (
-  value: any,
-  depth = 0
-): React.ReactNode => {
-  if (value === null || value === undefined) return null;
+  const renderObject = (
+    value: any,
+    depth = 0
+  ): React.ReactNode => {
+    if (value === null || value === undefined) return null;
 
-  // PRIMITIVE VALUE
-  if (typeof value !== "object") {
-    return (
-      <span
-        style={{
-          color: "#14344A",
-          fontSize: 13,
-          lineHeight: 1.5,
-          overflowWrap: "anywhere",
-          wordBreak: "break-word",
-        }}
-      >
-        {formatValue(value)}
-      </span>
-    );
-  }
-
-  // ARRAY
-  if (Array.isArray(value)) {
-    if (!value.length) {
+    // PRIMITIVE VALUE
+    if (typeof value !== "object") {
       return (
-        <span style={{ color: "#94a3b8", fontSize: 13 }}>
-          N/A
+        <span
+          style={{
+            color: "#14344A",
+            fontSize: 13,
+            lineHeight: 1.5,
+            overflowWrap: "anywhere",
+            wordBreak: "break-word",
+          }}
+        >
+          {formatValue(value)}
         </span>
       );
     }
 
-    const isObjectArray = value.some(
-      (item) => item !== null && typeof item === "object"
-    );
+    // ARRAY
+    if (Array.isArray(value)) {
+      if (!value.length) {
+        return (
+          <span style={{ color: "#94a3b8", fontSize: 13 }}>
+            N/A
+          </span>
+        );
+      }
 
-    // SIMPLE ARRAY
-    if (!isObjectArray) {
+      const isObjectArray = value.some(
+        (item) => item !== null && typeof item === "object"
+      );
+
+      // SIMPLE ARRAY
+      if (!isObjectArray) {
+        return (
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 7,
+              width: "100%",
+              minWidth: 0,
+            }}
+          >
+            {value.map((item, index) => (
+              <span
+                key={index}
+                style={{
+                  padding: "6px 10px",
+                  borderRadius: 7,
+                  background: "#eef5fa",
+                  color: "#14344A",
+                  fontSize: 12,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {formatValue(item)}
+              </span>
+            ))}
+          </div>
+        );
+      }
+
+      // ARRAY OF OBJECTS
       return (
         <div
           style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 7,
+            display: "grid",
+            gridTemplateColumns:
+              "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+            gap: 10,
             width: "100%",
             minWidth: 0,
+            alignItems: "start",
           }}
         >
-          {value.map((item, index) => (
-            <span
-              key={index}
+          {value.map((item: any, index: number) => (
+            <div
+              key={item?._id || item?.id || index}
               style={{
-                padding: "6px 10px",
-                borderRadius: 7,
-                background: "#eef5fa",
-                color: "#14344A",
-                fontSize: 12,
-                overflowWrap: "anywhere",
+                minWidth: 0,
+                padding: 12,
+                border: "1px solid #e5eaf0",
+                borderRadius: 10,
+                background: "#ffffff",
+                boxSizing: "border-box",
               }}
             >
-              {formatValue(item)}
-            </span>
+              <div
+                style={{
+                  color: "#14344A",
+                  fontSize: 16,
+                  fontWeight: 700,
+                  paddingBottom: 8,
+                  marginBottom: 9,
+                  borderBottom: "1px solid #edf1f5",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {item?.name ||
+                  item?.serviceName ||
+                  item?.title ||
+                  item?.label ||
+                  `Item ${index + 1}`}
+              </div>
+
+              {renderObject(item, depth + 1)}
+            </div>
           ))}
         </div>
       );
     }
 
-    // ARRAY OF OBJECTS
+    // FLATTEN NESTED OBJECTS
+    const flattenedEntries: {
+      key: string;
+      value: any;
+    }[] = [];
+
+    const flattenObject = (
+      obj: any,
+      parentLabel = ""
+    ) => {
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+        return;
+      }
+
+      Object.entries(obj).forEach(([key, item]) => {
+        if (
+          isHiddenKey(key) ||
+          item === undefined ||
+          (
+            typeof item === "string" &&
+            /^[a-f\d]{24}$/i.test(item)
+          )
+        ) {
+          return;
+        }
+
+        const currentLabel = parentLabel
+          ? `${parentLabel} / ${labelFor(key)}`
+          : labelFor(key);
+
+        // Nested plain object: spread its child fields
+        if (
+          item !== null &&
+          typeof item === "object" &&
+          !Array.isArray(item)
+        ) {
+          const previousLength = flattenedEntries.length;
+
+          flattenObject(item, currentLabel);
+
+          // Empty object fallback
+          if (flattenedEntries.length === previousLength) {
+            flattenedEntries.push({
+              key: currentLabel,
+              value: null,
+            });
+          }
+        } else {
+          flattenedEntries.push({
+            key: currentLabel,
+            value: item,
+          });
+        }
+      });
+    };
+
+    flattenObject(value);
+
+    if (!flattenedEntries.length) {
+      return (
+        <span style={{ color: "#94a3b8", fontSize: 16 }}>
+          No details available
+        </span>
+      );
+    }
+
+    // FINAL RESPONSIVE GRID
     return (
       <div
         style={{
           display: "grid",
           gridTemplateColumns:
-  "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+            "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
           gap: 10,
           width: "100%",
           minWidth: 0,
           alignItems: "start",
         }}
       >
-        {value.map((item: any, index: number) => (
-          <div
-            key={item?._id || item?.id || index}
-            style={{
-              minWidth: 0,
-              padding: 12,
-              border: "1px solid #e5eaf0",
-              borderRadius: 10,
-              background: "#ffffff",
-              boxSizing: "border-box",
-            }}
-          >
+        {flattenedEntries.map(({ key, value }, index) => {
+          const isObjectArray =
+            Array.isArray(value) &&
+            value.some(
+              (item) => item !== null && typeof item === "object"
+            );
+
+          return (
             <div
+              key={`${depth}-${key}-${index}`}
               style={{
-                color: "#14344A",
-                fontSize: 16,
-                fontWeight: 700,
-                paddingBottom: 8,
-                marginBottom: 9,
-                borderBottom: "1px solid #edf1f5",
-                overflowWrap: "anywhere",
+                minWidth: 0,
+                width: "100%",
+                boxSizing: "border-box",
+                padding: "14px 15px",
+                border: "1px solid #dce8f1",
+                borderRadius: 12,
+                background: "linear-gradient(145deg, #ffffff 0%, #f9fcff 100%)",
+                boxShadow: "0 2px 8px rgba(20, 52, 74, 0.045)",
+                transition: "all 0.2s ease",
+
+                // Nested object arrays take complete row width
+                gridColumn: isObjectArray ? "1 / -1" : "auto",
               }}
             >
-              {item?.name ||
-                item?.serviceName ||
-                item?.title ||
-                item?.label ||
-                `Item ${index + 1}`}
-            </div>
+              <p
+                style={{
+                  margin: "0 0 6px",
+                  color: "#64748b",
+                  fontSize: 14,
+                  fontWeight: 700,
+                  textTransform: "capitalize",
+                  overflowWrap: "anywhere",
+                  wordBreak: "break-word",
+                }}
+              >
+                {key}
+              </p>
 
-            {renderObject(item, depth + 1)}
-          </div>
-        ))}
+              {value === null || value === undefined ? (
+                <span style={{ color: "#94a3b8", fontSize: 16 }}>
+                  N/A
+                </span>
+              ) : Array.isArray(value) ? (
+                renderObject(value, depth + 1)
+              ) : (
+                <p
+                  style={{
+                    margin: 0,
+                    color: "#14344A",
+                    fontSize: 16,
+                    lineHeight: 1.5,
+                    overflowWrap: "anywhere",
+                    wordBreak: "break-word",
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
+                  {formatValue(value)}
+                </p>
+              )}
+            </div>
+          );
+        })}
       </div>
     );
-  }
-
-  // FLATTEN NESTED OBJECTS
-  const flattenedEntries: {
-    key: string;
-    value: any;
-  }[] = [];
-
-  const flattenObject = (
-    obj: any,
-    parentLabel = ""
-  ) => {
-    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
-      return;
-    }
-
-    Object.entries(obj).forEach(([key, item]) => {
-      if (
-        isHiddenKey(key) ||
-        item === undefined ||
-        (
-          typeof item === "string" &&
-          /^[a-f\d]{24}$/i.test(item)
-        )
-      ) {
-        return;
-      }
-
-      const currentLabel = parentLabel
-        ? `${parentLabel} / ${labelFor(key)}`
-        : labelFor(key);
-
-      // Nested plain object: spread its child fields
-      if (
-        item !== null &&
-        typeof item === "object" &&
-        !Array.isArray(item)
-      ) {
-        const previousLength = flattenedEntries.length;
-
-        flattenObject(item, currentLabel);
-
-        // Empty object fallback
-        if (flattenedEntries.length === previousLength) {
-          flattenedEntries.push({
-            key: currentLabel,
-            value: null,
-          });
-        }
-      } else {
-        flattenedEntries.push({
-          key: currentLabel,
-          value: item,
-        });
-      }
-    });
   };
-
-  flattenObject(value);
-
-  if (!flattenedEntries.length) {
-    return (
-      <span style={{ color: "#94a3b8", fontSize: 16 }}>
-        No details available
-      </span>
-    );
-  }
-
-  // FINAL RESPONSIVE GRID
-  return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns:
-          "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
-        gap: 10,
-        width: "100%",
-        minWidth: 0,
-        alignItems: "start",
-      }}
-    >
-      {flattenedEntries.map(({ key, value }, index) => {
-  const isObjectArray =
-    Array.isArray(value) &&
-    value.some(
-      (item) => item !== null && typeof item === "object"
-    );
-
-  return (
-    <div
-      key={`${depth}-${key}-${index}`}
-      style={{
-  minWidth: 0,
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "14px 15px",
-  border: "1px solid #dce8f1",
-  borderRadius: 12,
-  background: "linear-gradient(145deg, #ffffff 0%, #f9fcff 100%)",
-  boxShadow: "0 2px 8px rgba(20, 52, 74, 0.045)",
-  transition: "all 0.2s ease",
-
-        // Nested object arrays take complete row width
-        gridColumn: isObjectArray ? "1 / -1" : "auto",
-      }}
-    >
-          <p
-            style={{
-              margin: "0 0 6px",
-              color: "#64748b",
-              fontSize: 14,
-              fontWeight: 700,
-              textTransform: "capitalize",
-              overflowWrap: "anywhere",
-              wordBreak: "break-word",
-            }}
-          >
-            {key}
-          </p>
-
-          {value === null || value === undefined ? (
-            <span style={{ color: "#94a3b8", fontSize: 16 }}>
-              N/A
-            </span>
-          ) : Array.isArray(value) ? (
-            renderObject(value, depth + 1)
-          ) : (
-            <p
-              style={{
-                margin: 0,
-                color: "#14344A",
-                fontSize: 16,
-                lineHeight: 1.5,
-                overflowWrap: "anywhere",
-                wordBreak: "break-word",
-                whiteSpace: "pre-wrap",
-              }}
-            >
-              {formatValue(value)}
-            </p>
-          )}
-       </div>
-  );
-})}
-    </div>
-  );
-};
 
 
 
@@ -1507,67 +1602,67 @@ const renderObject = (
             alignItems: "center",
           }}
         >
-   {/* REQUESTER PROFILE PHOTO WITH EDIT ICON */}
-<div
-  style={{
-    position: "relative",
-    width: 120,
-    height: 120,
-  }}
->
-  <div
-    style={{
-      width: 114,
-      height: 114,
-      borderRadius: "50%",
-      border: "4px solid #fff",
-      boxShadow: "0 5px 18px rgba(20,52,74,0.18)",
-      overflow: "hidden",
-      background: "#fff",
-    }}
-  >
-    <UserAvatar
-      key={photoPreview || requester.profileImage || "default"}
-      profileImage={photoPreview || requester.profileImage || ""}
-    />
-  </div>
+          {/* REQUESTER PROFILE PHOTO WITH EDIT ICON */}
+          <div
+            style={{
+              position: "relative",
+              width: 120,
+              height: 120,
+            }}
+          >
+            <div
+              style={{
+                width: 114,
+                height: 114,
+                borderRadius: "50%",
+                border: "4px solid #fff",
+                boxShadow: "0 5px 18px rgba(20,52,74,0.18)",
+                overflow: "hidden",
+                background: "#fff",
+              }}
+            >
+              <UserAvatar
+                key={photoPreview || requester.profileImage || "default"}
+                profileImage={photoPreview || requester.profileImage || ""}
+              />
+            </div>
 
-  {/* EDIT ICON */}
-  <label
-    title="Change Profile Photo"
-    style={{
-      position: "absolute",
-      right: 2,
-      bottom: 5,
-      width: 34,
-      height: 34,
-      borderRadius: "50%",
-      background: "#14344A",
-      color: "#fff",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      border: "3px solid #fff",
-      cursor: photoUploading ? "not-allowed" : "pointer",
-      opacity: photoUploading ? 0.6 : 1,
-      boxShadow: "0 3px 8px rgba(0,0,0,0.2)",
-    }}
-  >
-    {photoUploading ? (
-      <span style={{ fontSize: 10 }}>...</span>
-    ) : (
-      <Pencil size={16} />
-    )}
+            {/* EDIT ICON */}
+            <label
+              title="Change Profile Photo"
+              style={{
+                position: "absolute",
+                right: 2,
+                bottom: 5,
+                width: 34,
+                height: 34,
+                borderRadius: "50%",
+                background: "#14344A",
+                color: "#fff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "3px solid #fff",
+                cursor: photoUploading ? "not-allowed" : "pointer",
+                opacity: photoUploading ? 0.6 : 1,
+                boxShadow: "0 3px 8px rgba(0,0,0,0.2)",
+              }}
+            >
+              {photoUploading ? (
+                <span style={{ fontSize: 10 }}>...</span>
+              ) : (
+                <Pencil size={16} />
+              )}
 
-    <input
-      type="file"
-      accept="image/jpeg,image/jpg,image/png"
-      onChange={handleProfilePhotoUpload}
-      disabled={photoUploading}
-      style={{ display: "none" }}
-    />
-  </label>
-</div>
+              <input
+                type="file"
+                accept="image/jpeg,image/jpg,image/png"
+                onChange={handleProfilePhotoUpload}
+                disabled={photoUploading}
+                style={{ display: "none" }}
+              />
+            </label>
+          </div>
 
           <h2
             style={{
@@ -1606,9 +1701,9 @@ const renderObject = (
             <span style={{ color: "#14344A", fontWeight: 700 }}>
               {Number(
                 reviewSummary?.averageRating ??
-                  requester.requestorInfo?.rating ??
-                  requester.rating ??
-                  0
+                requester.requestorInfo?.rating ??
+                requester.rating ??
+                0
               ).toFixed(1)}
             </span>
 
@@ -1742,10 +1837,10 @@ const renderObject = (
                 <h6 style={{ margin: 0, color: "#14344A", marginTop: 4 }}>
                   {requester.dateOfBirth
                     ? new Date(requester.dateOfBirth).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "2-digit",
-                        year: "numeric",
-                      })
+                      month: "short",
+                      day: "2-digit",
+                      year: "numeric",
+                    })
                     : "N/A"}
                 </h6>
               </div>
@@ -1792,778 +1887,811 @@ const renderObject = (
         </div>
       </div>
 
-     
+
       {/* EDIT PROFILE BUTTON */}
-<div
-  style={{
-    display: "flex",
-    justifyContent: "flex-end",
-    marginBottom: 22,
-  }}
->
-  <button
-    type="button"
-    onClick={handleEditProfile}
-    style={{
-      display: "flex",
-      alignItems: "center",
-      gap: 9,
-      padding: "12px 22px",
-      border: "none",
-      borderRadius: 12,
-      background: "linear-gradient(110deg, #FFFF6D, #8FDAFA)",
-      color: "#14344A",
-      fontWeight: 700,
-      cursor: "pointer",
-      boxShadow: "0 4px 12px rgba(20,52,74,0.12)",
-    }}
-  >
-    <Pencil size={17} />
-    Edit Profile
-  </button>
-
-  <button
-  type="button"
-  onClick={openBroadcastModal}
-  style={{
-    display: "flex",
-    alignItems: "center",
-    gap: 9,
-    padding: "12px 22px",
-    border: "none",
-    borderRadius: 12,
-    background: "#14344A",
-    color: "#fff",
-    fontWeight: 700,
-    cursor: "pointer",
-    boxShadow: "0 4px 12px rgba(20,52,74,0.12)",
-  }}
->
-  <CalendarDays size={17} />
-  Create Broadcast
-</button>
-</div>
-
-{/* CREATE BROADCAST MODAL */}
-{showBroadcastModal && (
-  <div
-    onClick={() => {
-      if (!broadcastLoading) setShowBroadcastModal(false);
-    }}
-    style={{
-      position: "fixed",
-      inset: 0,
-      zIndex: 10001,
-      background: "rgba(15,23,42,0.65)",
-      backdropFilter: "blur(4px)",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 20,
-    }}
-  >
-    <div
-      role="dialog"
-      aria-modal="true"
-      onClick={(event) => event.stopPropagation()}
-      style={{
-        width: "100%",
-        maxWidth: 850,
-        maxHeight: "90vh",
-        overflow: "hidden",
-        display: "flex",
-        flexDirection: "column",
-        background: "#fff",
-        borderRadius: 20,
-        boxShadow: "0 25px 70px rgba(0,0,0,0.3)",
-      }}
-    >
-      {/* HEADER */}
       <div
         style={{
-          padding: "20px 25px",
           display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          borderBottom: "1px solid #e8edf3",
+          justifyContent: "flex-end",
+          marginBottom: 22,
+          gap:10
         }}
       >
-        <div>
-          <h3 style={{ color: "#14344A", margin: 0, fontWeight: 800 }}>
-            Create Broadcast
-          </h3>
-          <p style={{ color: "#64748b", fontSize: 13, margin: "5px 0 0" }}>
-            Create a broadcast request for {fullName || "this requester"}.
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={handleEditProfile}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            padding: "12px 22px",
+            border: "none",
+            borderRadius: 12,
+            background: "linear-gradient(110deg, #FFFF6D, #8FDAFA)",
+            color: "#14344A",
+            fontWeight: 700,
+            cursor: "pointer",
+            boxShadow: "0 4px 12px rgba(20,52,74,0.12)",
+          }}
+        >
+          <Pencil size={17} />
+          Edit Profile
+        </button>
 
         <button
           type="button"
-          disabled={broadcastLoading}
-          onClick={() => setShowBroadcastModal(false)}
+          onClick={openBroadcastModal}
           style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            padding: "12px 22px",
             border: "none",
-            background: "#f1f5f9",
-            borderRadius: 9,
-            width: 38,
-            height: 38,
+            borderRadius: 12,
+            background: "#14344A",
+            color: "#fff",
+            fontWeight: 700,
             cursor: "pointer",
+            boxShadow: "0 4px 12px rgba(20,52,74,0.12)",
           }}
         >
-          <X size={19} />
+          <CalendarDays size={17} />
+          Create Broadcast
         </button>
       </div>
 
-      {/* FORM */}
-      <form
-        onSubmit={handleCreateBroadcast}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          minHeight: 0,
-          overflow: "hidden",
-          flex: 1,
-        }}
-      >
-        <div style={{ padding: 25, overflowY: "auto", flex: 1 }}>
-          {/* REQUESTER */}
-          <div style={{ marginBottom: 20 }}>
-            <label style={fieldLabelStyle}>Requester</label>
-            <input
-              value={`${fullName} (${id})`}
-              readOnly
-              style={{ ...inputStyle, background: "#f1f5f9" }}
-            />
-          </div>
-
-          {/* SERVICE */}
-          <div style={{ marginBottom: 20 }}>
-            <label style={fieldLabelStyle}>Select Service *</label>
-            <select
-              name="serviceId"
-              value={broadcastForm.serviceId}
-              onChange={handleBroadcastInputChange}
-              required
-              style={inputStyle}
-              disabled={broadcastServicesLoading}
-            >
-              <option value="">
-                {broadcastServicesLoading
-                  ? "Loading services..."
-                  : "Select a service"}
-              </option>
-
-              {broadcastServices.map((service: any, index: number) => {
-                const serviceId = service._id || service.servId;
-
-                return (
-                  <option
-                    key={serviceId || index}
-                    value={serviceId}
-                  >
-                    {service.categoryName
-                      ? `${service.categoryName} - ${service.name}`
-                      : service.name}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          {/* SCHEDULE */}
-          <h4 style={{ color: "#14344A", fontWeight: 700, marginBottom: 15 }}>
-            Schedule Information
-          </h4>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
-              gap: 16,
-              marginBottom: 22,
-            }}
-          >
-            <div>
-              <label style={fieldLabelStyle}>Scheduled Date *</label>
-              <input
-                type="date"
-                name="scheduledDate"
-                min={new Date().toLocaleDateString("en-CA")}
-                value={broadcastForm.scheduledDate}
-                onChange={handleBroadcastInputChange}
-                required
-                style={inputStyle}
-              />
-            </div>
-
-            <div>
-              <label style={fieldLabelStyle}>Start Time *</label>
-              <input
-                type="time"
-                name="startTime"
-                value={broadcastForm.startTime}
-                onChange={handleBroadcastInputChange}
-                required
-                style={inputStyle}
-              />
-            </div>
-
-            <div>
-              <label style={fieldLabelStyle}>End Time *</label>
-              <input
-                type="time"
-                name="endTime"
-                value={broadcastForm.endTime}
-                onChange={handleBroadcastInputChange}
-                required
-                style={inputStyle}
-              />
-            </div>
-
-            <div>
-              <label style={fieldLabelStyle}>Duration (Minutes) *</label>
-              <input
-                type="number"
-                name="duration"
-                min="1"
-                value={broadcastForm.duration}
-                onChange={handleBroadcastInputChange}
-                required
-                style={inputStyle}
-              />
-            </div>
-          </div>
-
-          {/* LOCATION */}
-          <h4 style={{ color: "#14344A", fontWeight: 700, marginBottom: 15 }}>
-            Service Location
-          </h4>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
-              gap: 16,
-              marginBottom: 22,
-            }}
-          >
-            {(
-              [
-                ["Street Address", "street"],
-                ["City", "city"],
-                ["State", "state"],
-                ["ZIP Code", "zipCode"],
-                ["Country", "country"],
-              ] as const
-            ).map(([label, name]) => (
-              <div key={name}>
-                <label style={fieldLabelStyle}>{label}</label>
-                <input
-                  name={name}
-                  value={broadcastForm[name]}
-                  onChange={handleBroadcastInputChange}
-                  style={inputStyle}
-                />
-              </div>
-            ))}
-          </div>
-
-          {/* TASKS */}
-          <div style={{ marginBottom: 18 }}>
-            <label style={fieldLabelStyle}>Tasks</label>
-            <textarea
-              name="tasks"
-              value={broadcastForm.tasks}
-              onChange={handleBroadcastInputChange}
-              rows={3}
-              placeholder="Enter each task on a separate line"
-              style={{ ...inputStyle, resize: "vertical" }}
-            />
-          </div>
-
-          {/* RADIUS */}
-          <div style={{ marginBottom: 18 }}>
-            <label style={fieldLabelStyle}>Broadcast Radius (Miles)</label>
-            <input
-              type="number"
-              name="radius"
-              min="1"
-              value={broadcastForm.radius}
-              onChange={handleBroadcastInputChange}
-              style={inputStyle}
-            />
-          </div>
-
-          {/* INSTRUCTIONS */}
-          <div>
-            <label style={fieldLabelStyle}>Special Instructions</label>
-            <textarea
-              name="specialInstructions"
-              value={broadcastForm.specialInstructions}
-              onChange={handleBroadcastInputChange}
-              rows={4}
-              maxLength={500}
-              placeholder="Enter any additional instructions..."
-              style={{ ...inputStyle, resize: "vertical" }}
-            />
-            <p style={{ color: "#94a3b8", fontSize: 11, textAlign: "right" }}>
-              {broadcastForm.specialInstructions.length}/500
-            </p>
-          </div>
-        </div>
-
-        {/* FOOTER */}
+      {/* CREATE BROADCAST MODAL */}
+      {showBroadcastModal && (
         <div
-          style={{
-            padding: "16px 25px",
-            display: "flex",
-            justifyContent: "flex-end",
-            gap: 12,
-            borderTop: "1px solid #e8edf3",
+          onClick={() => {
+            if (!broadcastLoading) setShowBroadcastModal(false);
           }}
-        >
-          <button
-            type="button"
-            disabled={broadcastLoading}
-            onClick={() => setShowBroadcastModal(false)}
-            style={{
-              padding: "11px 20px",
-              border: "1px solid #cbd5e1",
-              borderRadius: 10,
-              background: "#fff",
-              color: "#475569",
-              cursor: "pointer",
-              fontWeight: 600,
-            }}
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            disabled={broadcastLoading || broadcastServicesLoading}
-            style={{
-              padding: "11px 22px",
-              border: "none",
-              borderRadius: 10,
-              background: "#14344A",
-              color: "#fff",
-              fontWeight: 700,
-              cursor: "pointer",
-              opacity:
-                broadcastLoading || broadcastServicesLoading ? 0.7 : 1,
-            }}
-          >
-            {broadcastLoading ? "Creating..." : "Create Broadcast"}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-)}
-
-     
-{/* EDIT PROFILE MODAL */}
-{isEditing && (
-  <div
-    onClick={() => {
-      if (!saving) handleCancelEdit();
-    }}
-    style={{
-      position: "fixed",
-      inset: 0,
-      zIndex: 10000,
-      background: "rgba(15, 23, 42, 0.65)",
-      backdropFilter: "blur(4px)",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 20,
-    }}
-  >
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="edit-requester-title"
-      onClick={(e) => e.stopPropagation()}
-      style={{
-        width: "100%",
-        maxWidth: 1050,
-        maxHeight: "90vh",
-        background: "#ffffff",
-        borderRadius: 20,
-        overflow: "hidden",
-        display: "flex",
-        flexDirection: "column",
-        boxShadow: "0 25px 70px rgba(0,0,0,0.3)",
-      }}
-    >
-      {/* MODAL HEADER */}
-      <div
-        style={{
-          padding: "20px 26px",
-          borderBottom: "1px solid #e8edf3",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          background: "#ffffff",
-          flexShrink: 0,
-        }}
-      >
-        <div>
-          <h3
-            id="edit-requester-title"
-            style={{
-              ...sectionTitleStyle,
-              margin: 0,
-            }}
-          >
-            Edit Requester Profile
-          </h3>
-
-          <p
-            style={{
-              color: "#64748b",
-              fontSize: 13,
-              margin: "5px 0 0",
-            }}
-          >
-            Update requester profile information
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleCancelEdit}
-          disabled={saving}
           style={{
-            width: 38,
-            height: 38,
+            position: "fixed",
+            inset: 0,
+            zIndex: 10001,
+            background: "rgba(15,23,42,0.65)",
+            backdropFilter: "blur(4px)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            border: "none",
-            background: "#f1f5f9",
-            borderRadius: 9,
-            color: "#475569",
-            cursor: saving ? "not-allowed" : "pointer",
+            padding: 20,
           }}
         >
-          <X size={20} />
-        </button>
-      </div>
-
-      {/* EDIT FORM */}
-      <form
-        id="requester-profile-form"
-        onSubmit={handleSaveProfile}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          flex: 1,
-          minHeight: 0,
-          overflow: "hidden",
-        }}
-      >
-        {/* FORM SCROLL AREA */}
-        <div
-          style={{
-            padding: 26,
-            overflowY: "auto",
-            flex: 1,
-            minHeight: 0,
-          }}
-        >
-          {/* ERROR MESSAGE */}
-          {formError && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 850,
+              maxHeight: "90vh",
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+              background: "#fff",
+              borderRadius: 20,
+              boxShadow: "0 25px 70px rgba(0,0,0,0.3)",
+            }}
+          >
+            {/* HEADER */}
             <div
               style={{
-                padding: 13,
-                marginBottom: 20,
-                borderRadius: 10,
-                color: "#b91c1c",
-                background: "#fef2f2",
-                border: "1px solid #fecaca",
-                fontSize: 14,
+                padding: "20px 25px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                borderBottom: "1px solid #e8edf3",
               }}
             >
-              {formError}
-            </div>
-          )}
+              <div>
+                <h3 style={{ color: "#14344A", margin: 0, fontWeight: 800 }}>
+                  Create Broadcast
+                </h3>
+                <p style={{ color: "#64748b", fontSize: 13, margin: "5px 0 0" }}>
+                  Create a broadcast request for {fullName || "this requester"}.
+                </p>
+              </div>
 
-          {/* BASIC INFORMATION */}
-          <h4
-            style={{
-              color: "#14344A",
-              marginBottom: 16,
-              fontWeight: 700,
-            }}
-          >
-            Basic Information
-          </h4>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: 18,
-              marginBottom: 28,
-            }}
-          >
-            {renderInput("First Name", "firstName")}
-            {renderInput("Middle Name", "middleName")}
-            {renderInput("Last Name", "lastName")}
-            {renderInput("Email Address", "email", "email")}
-            {renderInput("Phone Number", "phone", "tel")}
-
-            <div>
-              <label style={fieldLabelStyle}>Gender</label>
-
-              <select
-                name="gender"
-                value={formData.gender}
-                onChange={handleInputChange}
-                style={inputStyle}
+              <button
+                type="button"
+                disabled={broadcastLoading}
+                onClick={() => setShowBroadcastModal(false)}
+                style={{
+                  border: "none",
+                  background: "#f1f5f9",
+                  borderRadius: 9,
+                  width: 38,
+                  height: 38,
+                  cursor: "pointer",
+                }}
               >
-                <option value="">Select Gender</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-              </select>
+                <X size={19} />
+              </button>
             </div>
 
-            {renderInput("Date of Birth", "dateOfBirth", "date")}
-          </div>
-
-          {/* ADDRESS INFORMATION */}
-          <h4
-            style={{
-              color: "#14344A",
-              marginBottom: 16,
-              fontWeight: 700,
-            }}
-          >
-            Address Information
-          </h4>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: 18,
-              marginBottom: 28,
-            }}
-          >
-            {renderInput("Street", "street")}
-            {renderInput("Apartment / Suite", "aptSuite")}
-            {renderInput("City", "city")}
-            {renderInput("State", "state")}
-            {renderInput("ZIP Code", "zipCode")}
-            {renderInput("Country", "country")}
-          </div>
-
-          {/* REQUESTER INFORMATION */}
-          <h4
-            style={{
-              color: "#14344A",
-              marginBottom: 16,
-              fontWeight: 700,
-            }}
-          >
-            Requester Information
-          </h4>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: 18,
-              marginBottom: 28,
-            }}
-          >
-            {renderInput("Username", "username")}
-            {renderInput("Display Name", "displayName")}
-            {renderInput("Occupation", "occupation")}
-            {renderTextarea("About You", "aboutYou")}
-            {renderTextarea("Medical Note", "medicalNote")}
-            {renderTextarea("Allergies", "allergies")}
-          </div>
-
-          {/* BASIC CARE INFORMATION */}
-          <div
-            style={{
-              marginBottom: 28,
-              padding: 20,
-              border: "1px solid #e2e8f0",
-              borderRadius: 16,
-              background: "#fbfdff",
-            }}
-          >
-            <h4
+            {/* FORM */}
+            <form
+              onSubmit={handleCreateBroadcast}
               style={{
-                color: "#14344A",
-                marginBottom: 16,
-                fontWeight: 700,
+                display: "flex",
+                flexDirection: "column",
+                minHeight: 0,
+                overflow: "hidden",
+                flex: 1,
               }}
             >
-              Basic Care Information
-            </h4>
+              <div style={{ padding: 25, overflowY: "auto", flex: 1 }}>
+                {/* REQUESTER */}
+                <div style={{ marginBottom: 20 }}>
+                  <label style={fieldLabelStyle}>Requester</label>
+                  <input
+                    value={`${fullName} (${id})`}
+                    readOnly
+                    style={{ ...inputStyle, background: "#f1f5f9" }}
+                  />
+                </div>
 
-            {renderStructuredEditor(
-              "basicCareInformation",
-              formData.basicCareInformation
-            )}
-          </div>
 
-          {/* HOME SERVICES */}
-          <div
-            style={{
-              marginBottom: 28,
-              padding: 20,
-              border: "1px solid #e2e8f0",
-              borderRadius: 16,
-              background: "#fbfdff",
-            }}
-          >
-            <h4
-              style={{
-                color: "#14344A",
-                marginBottom: 8,
-                fontWeight: 700,
-              }}
-            >
-              Home Services
-            </h4>
+                {/* SERVICE */}
+                <div style={{ marginBottom: 20 }}>
+                  <label style={fieldLabelStyle}>Select Services *</label>
 
-            <p
-              style={{
-                color: "#64748b",
-                fontSize: 13,
-                marginBottom: 16,
-              }}
-            >
-              Review and edit the selected services and their sub-services.
-            </p>
+                  <details>
+                    <summary style={{ ...inputStyle, cursor: "pointer" }}>
+                      {broadcastServicesLoading
+                        ? "Loading services..."
+                        : broadcastForm.serviceIds.length
+                          ? `${broadcastForm.serviceIds.length} service(s) selected`
+                          : "Select services"}
+                    </summary>
 
-            {formData.requestorHomeServices.length > 0 ? (
-              renderStructuredEditor(
-                "requestorHomeServices",
-                formData.requestorHomeServices
-              )
-            ) : (
-              <p style={{ color: "#94a3b8" }}>
-                No home services available.
-              </p>
-            )}
-          </div>
+                    <div
+                      style={{
+                        maxHeight: 220,
+                        overflowY: "auto",
+                        border: "1px solid #dbe4ec",
+                        borderRadius: 10,
+                        marginTop: 6,
+                        padding: 8,
+                      }}
+                    >
+                      {broadcastServices.map((service: any) => {
+                        const key = getServiceKey(service);
 
-          {/* CARE PREFERENCES */}
-          <div
-            style={{
-              marginBottom: 10,
-              padding: 20,
-              border: "1px solid #e2e8f0",
-              borderRadius: 16,
-              background: "#fbfdff",
-            }}
-          >
-            <h4
-              style={{
-                color: "#14344A",
-                marginBottom: 8,
-                fontWeight: 700,
-              }}
-            >
-              Care Preferences
-            </h4>
+                        return (
+                          <label key={key} style={{ display: "flex", gap: 9, padding: 8 }}>
+                            <input
+                              type="checkbox"
+                              checked={broadcastForm.serviceIds.includes(key)}
+                              onChange={() => toggleBroadcastService(service)}
+                            />
+                            {service.categoryName
+                              ? `${service.categoryName} - ${service.name}`
+                              : service.name}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </details>
 
-            <p
-              style={{
-                color: "#64748b",
-                fontSize: 13,
-                marginBottom: 16,
-              }}
-            >
-              Review and edit care plans, selected services, care needs and schedules.
-            </p>
+                  {broadcastForm.serviceIds.map((key) => (
+                    <div
+                      key={key}
+                      style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}
+                    >
+                      <span style={{ flex: 1, color: "#14344A" }}>{findService(key)?.name}</span>
+                      <input
+                        type="number"
+                        min="1"
+                        step="0"
+                        value={broadcastForm.serviceHours[key] ?? ""}
+                        onChange={(e) => changeServiceHours(key, e.target.value)}
+                        style={{ ...inputStyle, width: 100 }}
+                      />
+                      <span>hrs</span>
+                    </div>
+                  ))}
+                </div>
 
-            {formData.requestorCarePreferences.length > 0 ? (
-              renderStructuredEditor(
-                "requestorCarePreferences",
-                formData.requestorCarePreferences
-              )
-            ) : (
-              <p style={{ color: "#94a3b8" }}>
-                No care preferences available.
-              </p>
-            )}
+                {/* SCHEDULE */}
+                <h4 style={{ color: "#14344A", fontWeight: 700, marginBottom: 15 }}>
+                  Schedule Information
+                </h4>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
+                    gap: 16,
+                    marginBottom: 22,
+                  }}
+                >
+                  <div>
+                    <label style={fieldLabelStyle}>Scheduled Date *</label>
+                    <input
+                      type="date"
+                      name="scheduledDate"
+                      min={new Date().toLocaleDateString("en-CA")}
+                      value={broadcastForm.scheduledDate}
+                      onChange={handleBroadcastInputChange}
+                      required
+                      style={inputStyle}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={fieldLabelStyle}>Start Time *</label>
+                    <input
+                      type="time"
+                      name="startTime"
+                      value={broadcastForm.startTime}
+                      onChange={handleBroadcastInputChange}
+                      required
+                      style={inputStyle}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={fieldLabelStyle}>End Time *</label>
+                    <input
+                      type="time"
+                      name="endTime"
+                      value={broadcastForm.endTime}
+                      onChange={handleBroadcastInputChange}
+                      required
+                      style={inputStyle}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={fieldLabelStyle}>Duration (Minutes) *</label>
+                    <input
+                      type="number"
+                      name="duration"
+                      min="1"
+                      value={broadcastForm.duration}
+                      readOnly
+                      required
+                      style={{
+                        ...inputStyle,
+                        background: "#f1f5f9",
+                        cursor: "not-allowed",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* LOCATION */}
+                <h4 style={{ color: "#14344A", fontWeight: 700, marginBottom: 15 }}>
+                  Service Location
+                </h4>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
+                    gap: 16,
+                    marginBottom: 22,
+                  }}
+                >
+                  {(
+                    [
+                      ["Street Address", "street"],
+                      ["City", "city"],
+                      ["State", "state"],
+                      ["ZIP Code", "zipCode"],
+                      ["Country", "country"],
+                    ] as const
+                  ).map(([label, name]) => (
+                    <div key={name}>
+                      <label style={fieldLabelStyle}>{label}</label>
+                      <input
+                        name={name}
+                        value={broadcastForm[name]}
+                        onChange={handleBroadcastInputChange}
+                        style={inputStyle}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* TASKS */}
+                <div style={{ marginBottom: 18 }}>
+                  <label style={fieldLabelStyle}>Tasks</label>
+                  <textarea
+                    name="tasks"
+                    value={broadcastForm.tasks}
+                    onChange={handleBroadcastInputChange}
+                    rows={3}
+                    placeholder="Enter each task on a separate line"
+                    style={{ ...inputStyle, resize: "vertical" }}
+                  />
+                </div>
+
+                {/* RADIUS */}
+                <div style={{ marginBottom: 18 }}>
+                  <label style={fieldLabelStyle}>Broadcast Radius (Miles)</label>
+                  <input
+                    type="number"
+                    name="radius"
+                    min="1"
+                    value={broadcastForm.radius}
+                    onChange={handleBroadcastInputChange}
+                    style={inputStyle}
+                  />
+                </div>
+
+                {/* INSTRUCTIONS */}
+                <div>
+                  <label style={fieldLabelStyle}>Special Instructions</label>
+                  <textarea
+                    name="specialInstructions"
+                    value={broadcastForm.specialInstructions}
+                    onChange={handleBroadcastInputChange}
+                    rows={4}
+                    maxLength={500}
+                    placeholder="Enter any additional instructions..."
+                    style={{ ...inputStyle, resize: "vertical" }}
+                  />
+                  <p style={{ color: "#94a3b8", fontSize: 11, textAlign: "right" }}>
+                    {broadcastForm.specialInstructions.length}/500
+                  </p>
+                </div>
+              </div>
+
+              {/* FOOTER */}
+              <div
+                style={{
+                  padding: "16px 25px",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: 12,
+                  borderTop: "1px solid #e8edf3",
+                }}
+              >
+                <button
+                  type="button"
+                  disabled={broadcastLoading}
+                  onClick={() => setShowBroadcastModal(false)}
+                  style={{
+                    padding: "11px 20px",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: 10,
+                    background: "#fff",
+                    color: "#475569",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                  }}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={broadcastLoading || broadcastServicesLoading}
+                  style={{
+                    padding: "11px 22px",
+                    border: "none",
+                    borderRadius: 10,
+                    background: "#14344A",
+                    color: "#fff",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    opacity:
+                      broadcastLoading || broadcastServicesLoading ? 0.7 : 1,
+                  }}
+                >
+                  {broadcastLoading ? "Creating..." : "Create Broadcast"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
+      )}
 
-        {/* MODAL FOOTER */}
+
+      {/* EDIT PROFILE MODAL */}
+      {isEditing && (
         <div
+          onClick={() => {
+            if (!saving) handleCancelEdit();
+          }}
           style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10000,
+            background: "rgba(15, 23, 42, 0.65)",
+            backdropFilter: "blur(4px)",
             display: "flex",
-            justifyContent: "flex-end",
             alignItems: "center",
-            gap: 12,
-            padding: "16px 26px",
-            borderTop: "1px solid #e8edf3",
-            background: "#ffffff",
-            flexShrink: 0,
+            justifyContent: "center",
+            padding: 20,
           }}
         >
-          {/* CANCEL BUTTON */}
-          <button
-            type="button"
-            onClick={handleCancelEdit}
-            disabled={saving}
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-requester-title"
+            onClick={(e) => e.stopPropagation()}
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "11px 19px",
-              border: "1px solid #cbd5e1",
-              borderRadius: 10,
+              width: "100%",
+              maxWidth: 1050,
+              maxHeight: "90vh",
               background: "#ffffff",
-              color: "#475569",
-              cursor: saving ? "not-allowed" : "pointer",
-              fontWeight: 600,
-            }}
-          >
-            <X size={17} />
-            Cancel
-          </button>
-
-          {/* SAVE BUTTON */}
-          <button
-            type="submit"
-            disabled={saving}
-            style={{
+              borderRadius: 20,
+              overflow: "hidden",
               display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "11px 20px",
-              border: "none",
-              borderRadius: 10,
-              background: "#14344A",
-              color: "#ffffff",
-              cursor: saving ? "not-allowed" : "pointer",
-              fontWeight: 700,
-              opacity: saving ? 0.7 : 1,
+              flexDirection: "column",
+              boxShadow: "0 25px 70px rgba(0,0,0,0.3)",
             }}
           >
-            <Save size={17} />
-            {saving ? "Saving..." : "Save Changes"}
-          </button>
+            {/* MODAL HEADER */}
+            <div
+              style={{
+                padding: "20px 26px",
+                borderBottom: "1px solid #e8edf3",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                background: "#ffffff",
+                flexShrink: 0,
+              }}
+            >
+              <div>
+                <h3
+                  id="edit-requester-title"
+                  style={{
+                    ...sectionTitleStyle,
+                    margin: 0,
+                  }}
+                >
+                  Edit Requester Profile
+                </h3>
+
+                <p
+                  style={{
+                    color: "#64748b",
+                    fontSize: 13,
+                    margin: "5px 0 0",
+                  }}
+                >
+                  Update requester profile information
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                disabled={saving}
+                style={{
+                  width: 38,
+                  height: 38,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  border: "none",
+                  background: "#f1f5f9",
+                  borderRadius: 9,
+                  color: "#475569",
+                  cursor: saving ? "not-allowed" : "pointer",
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* EDIT FORM */}
+            <form
+              id="requester-profile-form"
+              onSubmit={handleSaveProfile}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                flex: 1,
+                minHeight: 0,
+                overflow: "hidden",
+              }}
+            >
+              {/* FORM SCROLL AREA */}
+              <div
+                style={{
+                  padding: 26,
+                  overflowY: "auto",
+                  flex: 1,
+                  minHeight: 0,
+                }}
+              >
+                {/* ERROR MESSAGE */}
+                {formError && (
+                  <div
+                    style={{
+                      padding: 13,
+                      marginBottom: 20,
+                      borderRadius: 10,
+                      color: "#b91c1c",
+                      background: "#fef2f2",
+                      border: "1px solid #fecaca",
+                      fontSize: 14,
+                    }}
+                  >
+                    {formError}
+                  </div>
+                )}
+
+                {/* BASIC INFORMATION */}
+                <h4
+                  style={{
+                    color: "#14344A",
+                    marginBottom: 16,
+                    fontWeight: 700,
+                  }}
+                >
+                  Basic Information
+                </h4>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns:
+                      "repeat(auto-fit, minmax(220px, 1fr))",
+                    gap: 18,
+                    marginBottom: 28,
+                  }}
+                >
+                  {renderInput("First Name", "firstName")}
+                  {renderInput("Middle Name", "middleName")}
+                  {renderInput("Last Name", "lastName")}
+                  {renderInput("Email Address", "email", "email")}
+                  {renderInput("Phone Number", "phone", "tel")}
+
+                  <div>
+                    <label style={fieldLabelStyle}>Gender</label>
+
+                    <select
+                      name="gender"
+                      value={formData.gender}
+                      onChange={handleInputChange}
+                      style={inputStyle}
+                    >
+                      <option value="">Select Gender</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+
+                  {renderInput("Date of Birth", "dateOfBirth", "date")}
+                </div>
+
+                {/* ADDRESS INFORMATION */}
+                <h4
+                  style={{
+                    color: "#14344A",
+                    marginBottom: 16,
+                    fontWeight: 700,
+                  }}
+                >
+                  Address Information
+                </h4>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns:
+                      "repeat(auto-fit, minmax(220px, 1fr))",
+                    gap: 18,
+                    marginBottom: 28,
+                  }}
+                >
+                  {renderInput("Street", "street")}
+                  {renderInput("Apartment / Suite", "aptSuite")}
+                  {renderInput("City", "city")}
+                  {renderInput("State", "state")}
+                  {renderInput("ZIP Code", "zipCode")}
+                  {renderInput("Country", "country")}
+                </div>
+
+                {/* REQUESTER INFORMATION */}
+                <h4
+                  style={{
+                    color: "#14344A",
+                    marginBottom: 16,
+                    fontWeight: 700,
+                  }}
+                >
+                  Requester Information
+                </h4>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns:
+                      "repeat(auto-fit, minmax(220px, 1fr))",
+                    gap: 18,
+                    marginBottom: 28,
+                  }}
+                >
+                  {renderInput("Username", "username")}
+                  {renderInput("Display Name", "displayName")}
+                  {renderInput("Occupation", "occupation")}
+                  {renderTextarea("About You", "aboutYou")}
+                  {renderTextarea("Medical Note", "medicalNote")}
+                  {renderTextarea("Allergies", "allergies")}
+                </div>
+
+                {/* BASIC CARE INFORMATION */}
+                <div
+                  style={{
+                    marginBottom: 28,
+                    padding: 20,
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 16,
+                    background: "#fbfdff",
+                  }}
+                >
+                  <h4
+                    style={{
+                      color: "#14344A",
+                      marginBottom: 16,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Basic Care Information
+                  </h4>
+
+                  {renderStructuredEditor(
+                    "basicCareInformation",
+                    formData.basicCareInformation
+                  )}
+                </div>
+
+                {/* HOME SERVICES */}
+                <div
+                  style={{
+                    marginBottom: 28,
+                    padding: 20,
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 16,
+                    background: "#fbfdff",
+                  }}
+                >
+                  <h4
+                    style={{
+                      color: "#14344A",
+                      marginBottom: 8,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Home Services
+                  </h4>
+
+                  <p
+                    style={{
+                      color: "#64748b",
+                      fontSize: 13,
+                      marginBottom: 16,
+                    }}
+                  >
+                    Review and edit the selected services and their sub-services.
+                  </p>
+
+                  {formData.requestorHomeServices.length > 0 ? (
+                    renderStructuredEditor(
+                      "requestorHomeServices",
+                      formData.requestorHomeServices
+                    )
+                  ) : (
+                    <p style={{ color: "#94a3b8" }}>
+                      No home services available.
+                    </p>
+                  )}
+                </div>
+
+                {/* CARE PREFERENCES */}
+                <div
+                  style={{
+                    marginBottom: 10,
+                    padding: 20,
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 16,
+                    background: "#fbfdff",
+                  }}
+                >
+                  <h4
+                    style={{
+                      color: "#14344A",
+                      marginBottom: 8,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Care Preferences
+                  </h4>
+
+                  <p
+                    style={{
+                      color: "#64748b",
+                      fontSize: 13,
+                      marginBottom: 16,
+                    }}
+                  >
+                    Review and edit care plans, selected services, care needs and schedules.
+                  </p>
+
+                  {formData.requestorCarePreferences.length > 0 ? (
+                    renderStructuredEditor(
+                      "requestorCarePreferences",
+                      formData.requestorCarePreferences
+                    )
+                  ) : (
+                    <p style={{ color: "#94a3b8" }}>
+                      No care preferences available.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* MODAL FOOTER */}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  alignItems: "center",
+                  gap: 12,
+                  padding: "16px 26px",
+                  borderTop: "1px solid #e8edf3",
+                  background: "#ffffff",
+                  flexShrink: 0,
+                }}
+              >
+                {/* CANCEL BUTTON */}
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  disabled={saving}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "11px 19px",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: 10,
+                    background: "#ffffff",
+                    color: "#475569",
+                    cursor: saving ? "not-allowed" : "pointer",
+                    fontWeight: 600,
+                  }}
+                >
+                  <X size={17} />
+                  Cancel
+                </button>
+
+                {/* SAVE BUTTON */}
+                <button
+                  type="submit"
+                  disabled={saving}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "11px 20px",
+                    border: "none",
+                    borderRadius: 10,
+                    background: "#14344A",
+                    color: "#ffffff",
+                    cursor: saving ? "not-allowed" : "pointer",
+                    fontWeight: 700,
+                    opacity: saving ? 0.7 : 1,
+                  }}
+                >
+                  <Save size={17} />
+                  {saving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-      </form>
-    </div>
-  </div>
-)}
+      )}
 
 
       {/* PERSONAL & ACCOUNT INFORMATION */}
@@ -2794,186 +2922,186 @@ const renderObject = (
         </div>
       )}
 
-     
-{/* REQUESTER INFORMATION */}
-{requester.requestorInfo && (
-  <div style={sectionStyle}>
-    <h3 style={sectionTitleStyle}>Requester Information</h3>
 
-    {renderObject({
-      ...requester.requestorInfo,
-      basicCareInformation: undefined,
-      requestorHomeServices: undefined,
-      requestorCarePreferences: undefined,
-    })}
-  </div>
-)}
+      {/* REQUESTER INFORMATION */}
+      {requester.requestorInfo && (
+        <div style={sectionStyle}>
+          <h3 style={sectionTitleStyle}>Requester Information</h3>
+
+          {renderObject({
+            ...requester.requestorInfo,
+            basicCareInformation: undefined,
+            requestorHomeServices: undefined,
+            requestorCarePreferences: undefined,
+          })}
+        </div>
+      )}
 
 
-{/* BASIC CARE INFORMATION */}
-<div
-  style={{
-    marginBottom: 28,
-    padding: 20,
-    border: "1px solid #e2e8f0",
-    borderRadius: 16,
-    background: "#fff",
-  }}
->
-  <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
-    Basic Care Information
-  </h4>
-
-  {requester?.requestorInfo?.basicCareInformation &&
-Object.keys(requester.requestorInfo.basicCareInformation).length > 0 ? (
-  renderObject(requester.requestorInfo.basicCareInformation)
-) : (
-  <p style={{ color: "#94a3b8", fontSize: 13 }}>
-    No basic care information available.
-  </p>
-)}
-</div>
-
-{/* HOME SERVICES */}
-<div style={sectionStyle}>
-  <h3 style={sectionTitleStyle}>Home Services</h3>
-
-  {(() => {
-    const services =
-      requester?.requestorHomeServices ||
-      requester?.requestorInfo?.requestorHomeServices ||
-      [];
-
-    return Array.isArray(services) && services.length > 0 ? (
+      {/* BASIC CARE INFORMATION */}
       <div
         style={{
-          display: "grid",
-          gridTemplateColumns:
-            "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
-          gap: 14,
+          marginBottom: 28,
+          padding: 20,
+          border: "1px solid #e2e8f0",
+          borderRadius: 16,
+          background: "#fff",
         }}
       >
-        {services.map((service: any, index: number) => (
-          <div
-            key={service?._id || service?.serviceId || index}
-            style={{
-              minWidth: 0,
-              padding: 15,
-              border: "1px solid #e2e8f0",
-              borderRadius: 12,
-              background: "#f8fafc",
-            }}
-          >
-            <h4
-              style={{
-                color: "#14344A",
-                fontSize: 14,
-                fontWeight: 700,
-                margin: "0 0 12px",
-                paddingBottom: 9,
-                borderBottom: "1px solid #e2e8f0",
-              }}
-            >
-              {service?.name ||
-                service?.serviceName ||
-                `Service ${index + 1}`}
-            </h4>
+        <h4 style={{ color: "#14344A", marginBottom: 16, fontWeight: 700 }}>
+          Basic Care Information
+        </h4>
 
-            {renderObject(service)}
-          </div>
-        ))}
+        {requester?.requestorInfo?.basicCareInformation &&
+          Object.keys(requester.requestorInfo.basicCareInformation).length > 0 ? (
+          renderObject(requester.requestorInfo.basicCareInformation)
+        ) : (
+          <p style={{ color: "#94a3b8", fontSize: 13 }}>
+            No basic care information available.
+          </p>
+        )}
       </div>
-    ) : (
-      <p style={{ color: "#94a3b8", fontSize: 13 }}>
-        No home services available.
-      </p>
-    );
-  })()}
-</div>
-{/* CARE PREFERENCES */}
-<div style={sectionStyle}>
-  <h3 style={sectionTitleStyle}>Care Preferences</h3>
 
-  {(() => {
-    const preferences =
-      requester?.requestorCarePreferences ||
-      requester?.requestorInfo?.requestorCarePreferences ||
-      [];
+      {/* HOME SERVICES */}
+      <div style={sectionStyle}>
+        <h3 style={sectionTitleStyle}>Home Services</h3>
 
-    return Array.isArray(preferences) && preferences.length > 0 ? (
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns:
-            "repeat(auto-fit, minmax(min(100%, 729px), 1fr))",
-          gap: 14,
-        }}
-      >
-        {preferences.map((plan: any, index: number) => (
-          <div
-            key={plan?._id || plan?.id || index}
-            style={{
-              minWidth: 0,
-              padding: 15,
-              border: "1px solid #e2e8f0",
-              borderRadius: 12,
-              background: "#f8fafc",
-            }}
-          >
+        {(() => {
+          const services =
+            requester?.requestorHomeServices ||
+            requester?.requestorInfo?.requestorHomeServices ||
+            [];
+
+          return Array.isArray(services) && services.length > 0 ? (
             <div
               style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: 8,
-                marginBottom: 12,
-                paddingBottom: 9,
-                borderBottom: "1px solid #e2e8f0",
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
+                gap: 14,
               }}
             >
-              <h4
-                style={{
-                  color: "#14344A",
-                  fontSize: 14,
-                  fontWeight: 700,
-                  margin: 0,
-                }}
-              >
-                {plan?.name ||
-                  plan?.title ||
-                  `Care Plan ${index + 1}`}
-              </h4>
-
-              {typeof plan?.selected === "boolean" && (
-                <span
+              {services.map((service: any, index: number) => (
+                <div
+                  key={service?._id || service?.serviceId || index}
                   style={{
-                    padding: "5px 10px",
-                    borderRadius: 20,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    background: plan.selected ? "#dcfce7" : "#f1f5f9",
-                    color: plan.selected ? "#166534" : "#64748b",
+                    minWidth: 0,
+                    padding: 15,
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 12,
+                    background: "#f8fafc",
                   }}
                 >
-                  {plan.selected ? "Selected" : "Not Selected"}
-                </span>
-              )}
+                  <h4
+                    style={{
+                      color: "#14344A",
+                      fontSize: 14,
+                      fontWeight: 700,
+                      margin: "0 0 12px",
+                      paddingBottom: 9,
+                      borderBottom: "1px solid #e2e8f0",
+                    }}
+                  >
+                    {service?.name ||
+                      service?.serviceName ||
+                      `Service ${index + 1}`}
+                  </h4>
+
+                  {renderObject(service)}
+                </div>
+              ))}
             </div>
-
-            {renderObject(plan)}
-          </div>
-        ))}
+          ) : (
+            <p style={{ color: "#94a3b8", fontSize: 13 }}>
+              No home services available.
+            </p>
+          );
+        })()}
       </div>
-    ) : (
-      <p style={{ color: "#94a3b8", fontSize: 13 }}>
-        No care preferences available.
-      </p>
-    );
-  })()}
-</div>
+      {/* CARE PREFERENCES */}
+      <div style={sectionStyle}>
+        <h3 style={sectionTitleStyle}>Care Preferences</h3>
 
-      
+        {(() => {
+          const preferences =
+            requester?.requestorCarePreferences ||
+            requester?.requestorInfo?.requestorCarePreferences ||
+            [];
+
+          return Array.isArray(preferences) && preferences.length > 0 ? (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(min(100%, 729px), 1fr))",
+                gap: 14,
+              }}
+            >
+              {preferences.map((plan: any, index: number) => (
+                <div
+                  key={plan?._id || plan?.id || index}
+                  style={{
+                    minWidth: 0,
+                    padding: 15,
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 12,
+                    background: "#f8fafc",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 8,
+                      marginBottom: 12,
+                      paddingBottom: 9,
+                      borderBottom: "1px solid #e2e8f0",
+                    }}
+                  >
+                    <h4
+                      style={{
+                        color: "#14344A",
+                        fontSize: 14,
+                        fontWeight: 700,
+                        margin: 0,
+                      }}
+                    >
+                      {plan?.name ||
+                        plan?.title ||
+                        `Care Plan ${index + 1}`}
+                    </h4>
+
+                    {typeof plan?.selected === "boolean" && (
+                      <span
+                        style={{
+                          padding: "5px 10px",
+                          borderRadius: 20,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          background: plan.selected ? "#dcfce7" : "#f1f5f9",
+                          color: plan.selected ? "#166534" : "#64748b",
+                        }}
+                      >
+                        {plan.selected ? "Selected" : "Not Selected"}
+                      </span>
+                    )}
+                  </div>
+
+                  {renderObject(plan)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p style={{ color: "#94a3b8", fontSize: 13 }}>
+              No care preferences available.
+            </p>
+          );
+        })()}
+      </div>
+
+
 
       {/* REVIEWS MODAL */}
       {showReviews && (
@@ -3264,8 +3392,8 @@ Object.keys(requester.requestorInfo.basicCareInformation).length > 0 ? (
                             <strong>Booking:</strong>{" "}
                             {typeof review.booking === "object"
                               ? review.booking.bookingId ||
-                                review.booking._id ||
-                                "Booking details available"
+                              review.booking._id ||
+                              "Booking details available"
                               : review.booking}
                           </div>
                         )}

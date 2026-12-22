@@ -613,10 +613,7 @@ const Notifications = () => {
   // ===========================================
 
   const handleSend = async () => {
-    if (!title.trim()) {
-      toast.error("Please enter notification title");
-      return;
-    }
+   
 
     if (title.trim().length > 100) {
       toast.error("Title cannot exceed 100 characters");
