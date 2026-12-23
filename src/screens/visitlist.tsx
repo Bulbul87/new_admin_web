@@ -1,3 +1,4 @@
+
 import React, { useEffect, useRef, useState } from "react";
 import {
   Search,
@@ -23,8 +24,6 @@ import {
 
 import { toast } from "react-toastify";
 
-const PAGE_SIZE = 20;
-
 const AccessCodeList: React.FC = () => {
   const navigate = useNavigate();
 
@@ -37,36 +36,31 @@ const AccessCodeList: React.FC = () => {
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [totalRecords, setTotalRecords] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
-  // Prevent stale API responses from overwriting newer results.
   const requestIdRef = useRef(0);
 
   // =====================================================
   // COMMON HELPERS
   // =====================================================
 
-  // Public Service ID is already returned at the top level by the API.
-
   const getPublicServiceId = (item: AccessCodeVisit): string => {
-    const record = item as AccessCodeVisit & { publicServiceId?: string 
+    const record = item as AccessCodeVisit & {
+      publicServiceId?: string;
       booking?: {
-          publicServiceId?: string;
-        } | string;};
-    
-        const bookingData =
-              record.booking && typeof record.booking !== "string"
-                ? record.booking
-                : undefined;
-        
-            
-                return(
-         record.publicServiceId ||
-      bookingData?.publicServiceId || "-"
-    );
-   };
-  
+        publicServiceId?: string;
+      } | string;
+    };
+
+    const bookingData =
+      record.booking && typeof record.booking !== "string"
+        ? record.booking
+        : undefined;
+
+    return record.publicServiceId || bookingData?.publicServiceId || "-";
+  };
 
   const getVisitDate = (item: AccessCodeVisit): string => {
     return item.visitDate || item.scheduledDate || "-";
@@ -91,12 +85,17 @@ const AccessCodeList: React.FC = () => {
   };
 
   const getBookingStatus = (item: AccessCodeVisit): string => {
-  if (item.recordType === "visit") {
-    return item.visitStatus || item.bookingStatus || item.status || "Unknown";
-  }
+    if (item.recordType === "visit") {
+      return (
+        item.visitStatus ||
+        item.bookingStatus ||
+        item.status ||
+        "Unknown"
+      );
+    }
 
-  return item.bookingStatus || item.status || "Unknown";
-};
+    return item.bookingStatus || item.status || "Unknown";
+  };
 
   const getAccessCodeStatus = (item: AccessCodeVisit) => {
     const codeStatus = item.codeStatus?.toUpperCase();
@@ -132,16 +131,18 @@ const AccessCodeList: React.FC = () => {
     };
   };
 
-const getRecordLabel = (item: AccessCodeVisit): string => {
-  if (item.recordType === "visit") {
-    return (
-      item.dayLabel ||
-      `Day ${(item.dayNumber ?? (item.visitIndex ?? 0) + 1)} of ${item.totalDays ?? "?"}`
-    );
-  }
+  const getRecordLabel = (item: AccessCodeVisit): string => {
+    if (item.recordType === "visit") {
+      return (
+        item.dayLabel ||
+        `Day ${(item.dayNumber ?? (item.visitIndex ?? 0) + 1)} of ${
+          item.totalDays ?? "?"
+        }`
+      );
+    }
 
-  return "One-day Booking";
-};
+    return "One-day Booking";
+  };
 
   // =====================================================
   // FETCH ACCESS CODE RECORDS
@@ -151,7 +152,8 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
     page = 1,
     isRefresh = false,
     searchValue = search,
-    statusValue = status
+    statusValue = status,
+    limit = pageSize
   ) => {
     const requestId = ++requestIdRef.current;
 
@@ -166,27 +168,44 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
 
       const response = await getAllAccessCodeVisits({
         page,
-        limit: PAGE_SIZE,
+        limit,
         search: searchValue.trim(),
         status: statusValue === "all" ? "" : statusValue,
       });
 
-      // Ignore responses belonging to older requests.
+      // Ignore older API responses.
       if (requestId !== requestIdRef.current) {
         return;
       }
 
-      setVisits(Array.isArray(response.data) ? response.data : []);
+     const responseData = Array.isArray(response.data)
+  ? response.data
+  : [];
 
-      setTotalRecords(
-        response.pagination?.total ?? response.data.length
-      );
+const responseTotal = Math.max(
+  0,
+  Number(response.pagination?.total ?? responseData.length)
+);
 
-      setTotalPages(
-        Math.max(response.pagination?.totalPages ?? 1, 1)
-      );
+const calculatedTotalPages = Math.max(
+  1,
+  Math.ceil(responseTotal / limit)
+);
 
-      setCurrentPage(response.pagination?.page ?? page);
+const apiTotalPages = Number(
+  response.pagination?.totalPages ?? 0
+);
+
+setVisits(responseData);
+setTotalRecords(responseTotal);
+
+setTotalPages(
+  apiTotalPages > 0
+    ? apiTotalPages
+    : calculatedTotalPages
+);
+
+setCurrentPage(Number(response.pagination?.page) || page);
     } catch (err: unknown) {
       if (requestId !== requestIdRef.current) {
         return;
@@ -201,6 +220,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
       setVisits([]);
       setTotalRecords(0);
       setTotalPages(1);
+
       toast.error(message);
     } finally {
       if (requestId === requestIdRef.current) {
@@ -210,34 +230,71 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
     }
   };
 
-  // Initial load and debounced server-side search/status filtering.
+  // =====================================================
+  // SEARCH / FILTER / PAGE SIZE EFFECT
+  // =====================================================
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      loadVisits(1, false, search, status);
+      loadVisits(1, false, search, status, pageSize);
     }, search.trim() ? 350 : 0);
 
     return () => {
       window.clearTimeout(timer);
-
-      // Invalidate an in-flight request when filters change.
       requestIdRef.current += 1;
     };
 
-    // loadVisits is intentionally invoked with current filter values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, status]);
+  }, [search, status, pageSize]);
+
+  // =====================================================
+  // PAGINATION HELPERS
+  // =====================================================
 
   const handlePageChange = (page: number) => {
-    if (page < 1 || page > totalPages || page === currentPage) {
+    if (
+      page < 1 ||
+      page > totalPages ||
+      page === currentPage ||
+      loading
+    ) {
       return;
     }
 
-    loadVisits(page, false, search, status);
+    loadVisits(page, false, search, status, pageSize);
+  };
+
+  const handlePageSizeChange = (
+    event: React.ChangeEvent<HTMLSelectElement>
+  ) => {
+    setPageSize(Number(event.target.value));
+    setCurrentPage(1);
   };
 
   const handleRefresh = () => {
-    loadVisits(currentPage, true, search, status);
+    if (!refreshing) {
+      loadVisits(currentPage, true, search, status, pageSize);
+    }
   };
+
+  // Smart page numbers
+  const visiblePages = Array.from(
+    { length: totalPages },
+    (_, index) => index + 1
+  ).filter(
+    (page) =>
+      page === 1 ||
+      page === totalPages ||
+      Math.abs(page - currentPage) <= 1
+  );
+
+  const startRecord =
+    totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+
+  const endRecord = Math.min(
+    currentPage * pageSize,
+    totalRecords
+  );
 
   // =====================================================
   // FORMATTERS
@@ -319,8 +376,10 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
     }
   };
 
-  // These stats reflect the currently loaded page, except Total Visits,
-  // which comes from the server's total-record count.
+  // =====================================================
+  // STATS
+  // =====================================================
+
   const accessCodesOnPage = visits.filter(
     (item) => Boolean(item.accessCode)
   ).length;
@@ -337,7 +396,6 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
       (!item.accessCode && !item.accessCodeUsed)
   ).length;
 
-  // Backend handles search and status filtering across all pages.
   const filteredVisits = visits;
 
   // =====================================================
@@ -354,7 +412,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
         padding: "28px 30px",
       }}
     >
-      {/* Header */}
+      {/* HEADER */}
       <div
         style={{
           display: "flex",
@@ -440,7 +498,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
         </button>
       </div>
 
-      {/* Stats */}
+      {/* STATS */}
       <div
         style={{
           display: "grid",
@@ -474,7 +532,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
         />
       </div>
 
-      {/* Main Card */}
+      {/* MAIN CARD */}
       <div
         style={{
           background: "#fff",
@@ -484,7 +542,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
           overflow: "hidden",
         }}
       >
-        {/* Filters */}
+        {/* FILTERS */}
         <div
           style={{
             padding: "18px 20px",
@@ -564,16 +622,11 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
             <strong style={{ color: "#14344A" }}>
               {filteredVisits.length}
             </strong>{" "}
-            {search.trim() ? "matching records on this page" : "of"}{" "}
-            {!search.trim() && (
-              <strong style={{ color: "#14344A" }}>
-                {totalRecords}
-              </strong>
-            )}
+            matching records on this page
           </div>
         </div>
 
-        {/* Error */}
+        {/* ERROR */}
         {error && (
           <div
             style={{
@@ -590,7 +643,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
           </div>
         )}
 
-        {/* Loading */}
+        {/* LOADING */}
         {loading ? (
           <div
             style={{
@@ -655,7 +708,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
           </div>
         ) : (
           <>
-            {/* Table */}
+            {/* TABLE */}
             <div style={{ overflowX: "auto" }}>
               <table
                 style={{
@@ -697,7 +750,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
                           borderBottom: "1px solid #EEF1F4",
                         }}
                       >
-                        {/* Public Service ID */}
+                        {/* PUBLIC SERVICE ID */}
                         <TableCell>
                           <div
                             style={{
@@ -745,7 +798,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
                           </div>
                         </TableCell>
 
-                        {/* Access Code */}
+                        {/* ACCESS CODE */}
                         <TableCell>
                           {visit.accessCode ? (
                             <div
@@ -770,7 +823,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
                           )}
                         </TableCell>
 
-                        {/* Date */}
+                        {/* DATE */}
                         <TableCell>
                           <div
                             style={{
@@ -786,7 +839,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
                           </div>
                         </TableCell>
 
-                        {/* Time */}
+                        {/* TIME */}
                         <TableCell>
                           <div
                             style={{
@@ -802,7 +855,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
                           </div>
                         </TableCell>
 
-                        {/* Booking Status */}
+                        {/* BOOKING STATUS */}
                         <TableCell>
                           <span
                             style={{
@@ -823,7 +876,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
                           </span>
                         </TableCell>
 
-                        {/* Code Status */}
+                        {/* CODE STATUS */}
                         <TableCell>
                           <span
                             style={{
@@ -840,7 +893,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
                           </span>
                         </TableCell>
 
-                        {/* Created */}
+                        {/* CREATED */}
                         <TableCell>
                           <span
                             style={{
@@ -852,12 +905,14 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
                           </span>
                         </TableCell>
 
-                        {/* Action */}
+                        {/* ACTION */}
                         <TableCell align="center">
                           <button
                             onClick={() =>
                               navigate(
-                                `/access-codes/${visit._id}?type=${visit.recordType || "booking"}`
+                                `/access-codes/${visit._id}?type=${
+                                  visit.recordType || "booking"
+                                }`
                               )
                             }
                             style={{
@@ -886,75 +941,110 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
               </table>
             </div>
 
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="access-pagination-wrapper">
-                <div className="access-pagination-info">
-                  Showing{" "}
-                  <span className="access-pagination-number">
-                    {(currentPage - 1) * PAGE_SIZE + 1}
-                  </span>{" "}
-                  to{" "}
-                  <span className="access-pagination-number">
-                    {Math.min(currentPage * PAGE_SIZE, totalRecords)}
-                  </span>{" "}
-                  of{" "}
-                  <span className="access-pagination-number">
-                    {totalRecords}
-                  </span>{" "}
-                  records
-                </div>
+          </>
+        )}
 
-                <div className="access-pagination">
-                  <button
-                    type="button"
-                    disabled={currentPage === 1 || loading}
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    className={`access-pagination-btn ${
-                      currentPage === 1
-                        ? "access-pagination-btn-disabled"
-                        : "access-pagination-btn-normal"
-                    }`}
-                  >
-                    <ChevronLeft size={18} />
-                  </button>
+        {/* PAGINATION - Always visible */}
+        {!loading && (
+          <div className="access-pagination-wrapper">
 
-                  {Array.from({ length: totalPages }, (_, index) => {
-                    const pageNumber = index + 1;
+            <div className="access-pagination-info">
+              Showing{" "}
+              <strong className="access-pagination-number">
+                {startRecord}
+              </strong>{" "}
+              to{" "}
+              <strong className="access-pagination-number">
+                {endRecord}
+              </strong>{" "}
+              of{" "}
+              <strong className="access-pagination-number">
+                {totalRecords}
+              </strong>{" "}
+              records
+            </div>
 
-                    return (
+            <div className="access-pagination-controls">
+
+              {/* PAGE SIZE */}
+              <select
+                value={pageSize}
+                onChange={handlePageSizeChange}
+                disabled={loading}
+                className="access-page-size"
+              >
+                <option value={10}>10 / page</option>
+                <option value={20}>20 / page</option>
+                <option value={50}>50 / page</option>
+                <option value={100}>100 / page</option>
+              </select>
+
+              {/* PAGE NAVIGATION */}
+              <div className="access-pagination">
+
+                <button
+                  type="button"
+                  disabled={currentPage === 1 || loading}
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  className={`access-pagination-btn ${
+                    currentPage === 1
+                      ? "access-pagination-btn-disabled"
+                      : "access-pagination-btn-normal"
+                  }`}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+
+                {visiblePages.map((page, index) => {
+                  const previousPage = visiblePages[index - 1];
+
+                  return (
+                    <React.Fragment key={page}>
+                      {previousPage &&
+                        page - previousPage > 1 && (
+                          <span className="pagination-dots">
+                            ...
+                          </span>
+                        )}
+
                       <button
-                        key={pageNumber}
                         type="button"
                         disabled={loading}
-                        onClick={() => handlePageChange(pageNumber)}
+                        onClick={() => handlePageChange(page)}
                         className={`access-pagination-btn ${
-                          currentPage === pageNumber
+                          currentPage === page
                             ? "access-pagination-btn-active"
                             : "access-pagination-btn-normal"
                         }`}
+                        aria-label={`Go to page ${page}`}
+                        aria-current={
+                          currentPage === page ? "page" : undefined
+                        }
                       >
-                        {pageNumber}
+                        {page}
                       </button>
-                    );
-                  })}
+                    </React.Fragment>
+                  );
+                })}
 
-                  <button
-                    type="button"
-                    disabled={currentPage === totalPages || loading}
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    className={`access-pagination-btn ${
-                      currentPage === totalPages
-                        ? "access-pagination-btn-disabled"
-                        : "access-pagination-btn-normal"
-                    }`}
-                  >
-                    <ChevronRight size={18} />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages || loading}
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  className={`access-pagination-btn ${
+                    currentPage >= totalPages
+                      ? "access-pagination-btn-disabled"
+                      : "access-pagination-btn-normal"
+                  }`}
+                  aria-label="Next page"
+                >
+                  <ChevronRight size={18} />
+                </button>
+
               </div>
-            )}
-          </>
+            </div>
+          </div>
         )}
       </div>
 
@@ -969,7 +1059,7 @@ const getRecordLabel = (item: AccessCodeVisit): string => {
             }
           }
 
-          button:hover {
+          button:hover:not(:disabled) {
             opacity: 0.92;
           }
 

@@ -324,6 +324,98 @@ export const getAccessCodeVisit = async (
 
 // ==================== GET ALL ACCESS CODES ====================
 
+// export const getAllAccessCodeVisits = async (params?: {
+//   page?: number;
+//   limit?: number;
+//   search?: string;
+//   status?: AccessCodeStatus | string;
+// }): Promise<AccessCodeListResponse> => {
+//   const query = new URLSearchParams();
+
+//   const page = Math.max(1, params?.page ?? 1);
+//   const limit = Math.max(1, Math.min(100, params?.limit ?? 20));
+
+//   query.set("page", String(page));
+//   query.set("limit", String(limit));
+
+//   const search = params?.search?.trim();
+
+//   if (search) {
+//     query.set("search", search);
+//   }
+
+//   const status = params?.status?.trim().toUpperCase();
+
+//   if (status && status !== "ALL") {
+//     query.set("status", status);
+//   }
+
+//   const endpoint =
+//     `${ACCESS_CODES_ENDPOINT}?${query.toString()}`;
+
+//   try {
+//     const response = await api.get<
+//       AccessCodeListResponse | AccessCodeVisit[]
+//     >(endpoint);
+
+//     const result = normalizeApiResponse<
+//       AccessCodeVisit[] | AccessCodeListResponse
+//     >(response);
+
+//     if (result.success === false) {
+//       throw new Error(
+//         result.message || "Failed to fetch access codes."
+//       );
+//     }
+
+//     // Some API responses return the records directly as an array.
+//     if (Array.isArray(result.data)) {
+//       return {
+//         success: true,
+//         data: result.data,
+//         pagination: result.pagination ?? {
+//           page,
+//           limit,
+//           total: result.data.length,
+//           totalPages: 1,
+//         },
+//         message: result.message,
+//       };
+//     }
+ 
+
+//     // Support an unwrapped response where the list object itself
+//     // contains data and pagination.
+//     const listResponse = result.data as
+//       | AccessCodeListResponse
+//       | undefined;
+
+//     if (
+//       listResponse &&
+//       typeof listResponse === "object" &&
+//       Array.isArray(listResponse.data)
+//     ) {
+//       return {
+//         success: listResponse.success ?? true,
+//         data: listResponse.data,
+//         pagination:
+//           listResponse.pagination ?? result.pagination,
+//         message: listResponse.message ?? result.message,
+//       };
+//     }
+
+//     throw new Error("Invalid access codes API response.");
+//   } catch (error) {
+//     console.error("Get all access codes failed:", error);
+
+//     if (error instanceof Error) {
+//       throw error;
+//     }
+
+//     throw new Error("Unable to fetch access codes.");
+//   }
+// };
+
 export const getAllAccessCodeVisits = async (params?: {
   page?: number;
   limit?: number;
@@ -340,9 +432,7 @@ export const getAllAccessCodeVisits = async (params?: {
 
   const search = params?.search?.trim();
 
-  if (search) {
-    query.set("search", search);
-  }
+  if (search) query.set("search", search);
 
   const status = params?.status?.trim().toUpperCase();
 
@@ -350,66 +440,29 @@ export const getAllAccessCodeVisits = async (params?: {
     query.set("status", status);
   }
 
-  const endpoint =
-    `${ACCESS_CODES_ENDPOINT}?${query.toString()}`;
+  const endpoint = `${ACCESS_CODES_ENDPOINT}?${query.toString()}`;
 
   try {
-    const response = await api.get<
-      AccessCodeListResponse | AccessCodeVisit[]
-    >(endpoint);
+    const response = await api.getFullResponse<AccessCodeListResponse>(
+      endpoint
+    );
 
-    const result = normalizeApiResponse<
-      AccessCodeVisit[] | AccessCodeListResponse
-    >(response);
-
-    if (result.success === false) {
+    if (!response.success) {
       throw new Error(
-        result.message || "Failed to fetch access codes."
+        response.message || "Failed to fetch access codes."
       );
     }
 
-    // Some API responses return the records directly as an array.
-    if (Array.isArray(result.data)) {
-      return {
-        success: true,
-        data: result.data,
-        pagination: result.pagination ?? {
-          page,
-          limit,
-          total: result.data.length,
-          totalPages: 1,
-        },
-        message: result.message,
-      };
-    }
-
-    // Support an unwrapped response where the list object itself
-    // contains data and pagination.
-    const listResponse = result.data as
-      | AccessCodeListResponse
-      | undefined;
-
-    if (
-      listResponse &&
-      typeof listResponse === "object" &&
-      Array.isArray(listResponse.data)
-    ) {
-      return {
-        success: listResponse.success ?? true,
-        data: listResponse.data,
-        pagination:
-          listResponse.pagination ?? result.pagination,
-        message: listResponse.message ?? result.message,
-      };
-    }
-
-    throw new Error("Invalid access codes API response.");
+    return {
+      success: true,
+      data: Array.isArray(response.data) ? response.data : [],
+      pagination: response.pagination,
+      message: response.message,
+    };
   } catch (error) {
     console.error("Get all access codes failed:", error);
 
-    if (error instanceof Error) {
-      throw error;
-    }
+    if (error instanceof Error) throw error;
 
     throw new Error("Unable to fetch access codes.");
   }
