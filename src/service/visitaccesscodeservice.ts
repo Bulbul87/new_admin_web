@@ -204,6 +204,11 @@ export interface AccessCodeVisit {
 
   completionRejection?: AccessCodeBooking["completionRejection"];
   addTimeRequest?: AccessCodeBooking["addTimeRequest"];
+  dayNumber?: number;
+totalDays?: number;
+dayLabel?: string;
+visitStatus?: string;
+days?: AccessCodeDay[];
 
   createdAt?: string;
   updatedAt?: string;
@@ -211,6 +216,19 @@ export interface AccessCodeVisit {
   [key: string]: unknown;
 }
 
+
+export interface AccessCodeDay {
+  visitId: string;
+  dayNumber: number;
+  totalDays: number;
+  dayLabel: string;
+  visitDate?: string;
+  visitStartTime?: string;
+  visitEndTime?: string;
+  visitStatus?: string;
+  accessCode?: string;
+  codeStatus: AccessCodeStatus;
+}
 // ==================== API RESPONSE TYPES ====================
 
 export interface AccessCodeListResponse {

@@ -91,8 +91,12 @@ const AccessCodeList: React.FC = () => {
   };
 
   const getBookingStatus = (item: AccessCodeVisit): string => {
-    return item.bookingStatus || item.status || "Unknown";
-  };
+  if (item.recordType === "visit") {
+    return item.visitStatus || item.bookingStatus || item.status || "Unknown";
+  }
+
+  return item.bookingStatus || item.status || "Unknown";
+};
 
   const getAccessCodeStatus = (item: AccessCodeVisit) => {
     const codeStatus = item.codeStatus?.toUpperCase();
@@ -128,13 +132,16 @@ const AccessCodeList: React.FC = () => {
     };
   };
 
-  const getRecordLabel = (item: AccessCodeVisit): string => {
-    if (item.recordType === "visit") {
-      return `Visit #${(item.visitIndex ?? 0) + 1}`;
-    }
+const getRecordLabel = (item: AccessCodeVisit): string => {
+  if (item.recordType === "visit") {
+    return (
+      item.dayLabel ||
+      `Day ${(item.dayNumber ?? (item.visitIndex ?? 0) + 1)} of ${item.totalDays ?? "?"}`
+    );
+  }
 
-    return "One-day Booking";
-  };
+  return "One-day Booking";
+};
 
   // =====================================================
   // FETCH ACCESS CODE RECORDS

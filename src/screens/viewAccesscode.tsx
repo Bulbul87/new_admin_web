@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -8,6 +9,7 @@ import {
 import {
   getAccessCodeVisit,
   type AccessCodeVisit,
+  type AccessCodeDay,
   type PopulatedUser,
   type PopulatedService,
 } from "../service/visitaccesscodeservice";
@@ -186,6 +188,25 @@ const ViewAccessCode: React.FC<ViewAccessCodeProps> = ({ visitId }) => {
   const visitDate = visit.visitDate || visit.scheduledDate;
   const statusLabel = (visit.status || visit.bookingStatus || "UNKNOWN").replace(/[-_]/g, " ").toUpperCase();
 
+  // The admin details API returns every day in `days` for a multi-day visit.
+  // Keep the current single-day view as a fallback for older/single-day responses.
+  const accessCodeDays: AccessCodeDay[] = Array.isArray(visit.days)
+    ? [...visit.days].sort((a, b) => a.dayNumber - b.dayNumber)
+    : [];
+
+  const getDayCodeStatus = (day: AccessCodeDay) => {
+    const value = (day.codeStatus || "PENDING").toUpperCase();
+    if (value === "USED") return "USED";
+    if (value === "ACTIVE" && day.accessCode) return "ACTIVE";
+    return "PENDING";
+  };
+
+  const getDayStatusStyle = (status: string): React.CSSProperties => {
+    if (status === "USED") return { background: "#EAF8F0", color: "#16834B" };
+    if (status === "ACTIVE") return { background: "#EEF4FF", color: "#315EA8" };
+    return { background: "#FFF6E8", color: "#B7791F" };
+  };
+
   return (
     <div style={pageStyle}>
       <div style={headerRow}>
@@ -215,6 +236,55 @@ const ViewAccessCode: React.FC<ViewAccessCodeProps> = ({ visitId }) => {
           </div>
         </div>
       </div>
+
+      {recordType === "visit" && accessCodeDays.length > 0 && (
+        <Section
+          title={`Multi-Day Access Codes (${accessCodeDays.length} Days)`}
+          icon={<KeyRound size={17} />}
+        >
+          <div style={multiDayGrid}>
+            {accessCodeDays.map((day) => {
+              const dayCodeStatus = getDayCodeStatus(day);
+              const dayVisitStatus = (day.visitStatus || "UNKNOWN")
+                .replace(/[-_]/g, " ")
+                .toUpperCase();
+
+              return (
+                <div key={day.visitId || `${day.dayNumber}-${day.visitDate}`} style={dayCodeCard}>
+                  <div style={dayCodeHeader}>
+                    <div>
+                      <div style={dayCodeDayLabel}>
+                        {day.dayLabel || `Day ${day.dayNumber} of ${day.totalDays}`}
+                      </div>
+                      <div style={dayCodeDate}>{formatDate(day.visitDate)}</div>
+                    </div>
+                    <span style={{ ...dayCodeBadge, ...getDayStatusStyle(dayCodeStatus) }}>
+                      {dayCodeStatus}
+                    </span>
+                  </div>
+
+                  <div style={dayCodeValue}>
+                    {dayCodeStatus === "PENDING" || !day.accessCode
+                      ? "NOT GENERATED"
+                      : day.accessCode}
+                  </div>
+
+                  <div style={dayCodeMeta}>
+                    <span>
+                      <Clock3 size={13} />
+                      {day.visitStartTime || "-"} - {day.visitEndTime || "-"}
+                    </span>
+                    <span>
+                      <Activity size={13} />
+                      Visit: {dayVisitStatus}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      )}
 
       <Section title={recordType === "visit" ? "Visit Overview" : "Booking Overview"} icon={<CalendarDays size={17} />}>
         <div style={grid4}>
@@ -336,6 +406,16 @@ const backButton: React.CSSProperties = { display: "inline-flex", alignItems: "c
 const accessCodeCard: React.CSSProperties = { background: "linear-gradient(135deg, #14344A, #163A5F)", borderRadius: 17, padding: "24px 26px", color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 20, flexWrap: "wrap", marginBottom: 22, boxShadow: "0 10px 30px rgba(20,52,74,.16)" };
 const heroLabel: React.CSSProperties = { fontSize: 9, fontWeight: 700, letterSpacing: ".6px", color: "rgba(255,255,255,.65)" };
 const accessCodeText: React.CSSProperties = { marginTop: 7, fontSize: 30, fontWeight: 800, letterSpacing: "3px", overflowWrap: "anywhere" };
+
+const multiDayGrid: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 };
+const dayCodeCard: React.CSSProperties = { border: "1px solid #E3EAF1", borderRadius: 12, padding: 15, background: "#FAFCFE", minWidth: 0 };
+const dayCodeHeader: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 };
+const dayCodeDayLabel: React.CSSProperties = { fontSize: 13, fontWeight: 750, color: "#14344A" };
+const dayCodeDate: React.CSSProperties = { marginTop: 5, fontSize: 11, color: "#718096" };
+const dayCodeBadge: React.CSSProperties = { display: "inline-flex", alignItems: "center", padding: "5px 9px", borderRadius: 20, fontSize: 9, fontWeight: 750, whiteSpace: "nowrap" };
+const dayCodeValue: React.CSSProperties = { marginTop: 18, fontSize: 22, fontWeight: 800, letterSpacing: "2px", color: "#14344A", overflowWrap: "anywhere" };
+const dayCodeMeta: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 7, marginTop: 14, fontSize: 11, color: "#667789" };
+
 const codeStatusBox: React.CSSProperties = { minWidth: 170, display: "flex", alignItems: "center", gap: 10, padding: "13px 15px", borderRadius: 11, background: "rgba(255,255,255,.09)", border: "1px solid rgba(255,255,255,.12)" };
 const codeStatusContent: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 3, fontSize: 12 };
 const sectionCard: React.CSSProperties = { background: "#fff", borderRadius: 15, border: "1px solid #E6EBF1", padding: 21, marginBottom: 18, boxShadow: "0 4px 16px rgba(20,52,74,.035)" };
