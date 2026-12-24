@@ -36,7 +36,7 @@ import {
   getCaregiverProfile,
   updateCaregiverProfile,
 } from "../service/admin.service";
-import { BriefcaseBusiness } from "lucide-react";
+import { BriefcaseBusiness ,Trash2} from "lucide-react";
 import CaregiverServiceModal from "../components/caregiverservicemodel";
 
 import { decryptData } from "../utils/crypto";
@@ -665,6 +665,8 @@ const [licenseSaving, setLicenseSaving] = useState(false);
 const [showLicenseModal, setShowLicenseModal] = useState(false);
 const [editingLicenseId, setEditingLicenseId] = useState<string | null>(null);
 const [showCategoryActivation, setShowCategoryActivation] = useState(false);
+const [showDeleteSsnModal, setShowDeleteSsnModal] = useState(false);
+const [deletingSsn, setDeletingSsn] = useState(false);
 const [licenseForm, setLicenseForm] = useState({
   type: "",
   number: "",
@@ -1373,6 +1375,48 @@ const handleDeleteLicense = async (licenseId: string) => {
     }
   };
 
+  const handleDeleteSsn = async () => {
+  if (!id || deletingSsn) return;
+
+  try {
+    setDeletingSsn(true);
+
+    // New admin-only backend API
+    await api.delete(`/admin/caregivers/${id}/ssn`);
+
+    // Update frontend state after successful deletion
+    setProvider((previous: any) => ({
+      ...previous,
+      providerInfo: {
+        ...previous?.providerInfo,
+        identityData: {
+          ...previous?.providerInfo?.identityData,
+          ssn: undefined,
+          ssnLast4: undefined,
+        },
+      },
+    }));
+
+    setSsnValue("");
+    setShowSsn(false);
+    setShowDeleteSsnModal(false);
+
+    alert("Caregiver SSN permanently deleted successfully.");
+  } catch (error: any) {
+    console.error(
+      "SSN DELETE ERROR:",
+      error?.response?.data || error
+    );
+
+    alert(
+      error?.response?.data?.message ||
+      error?.message ||
+      "Unable to delete caregiver SSN."
+    );
+  } finally {
+    setDeletingSsn(false);
+  }
+};
 
   if (loading) {
     return (
@@ -1932,7 +1976,7 @@ const handleDeleteLicense = async (licenseId: string) => {
               <FaIdCard /> Identity Information
             </div>
 
-            <div
+            {/* <div
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -1970,7 +2014,81 @@ const handleDeleteLicense = async (licenseId: string) => {
                     : ssnValue || "Unavailable"
                   : "Hover to reveal"}
               </button>
-            </div>
+            </div> */}
+
+            <div
+  style={{
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    flexWrap: "wrap",
+    marginTop: 12,
+  }}
+>
+  <FaInfoCircle color={colors.muted} />
+
+  <span style={{ color: colors.muted, fontSize: 13 }}>
+    SSN
+  </span>
+
+  {identity?.ssn || identity?.ssnLast4 ? (
+    <>
+      <button
+        type="button"
+        onMouseEnter={handleSsnReveal}
+        onMouseLeave={() => setShowSsn(false)}
+        onFocus={handleSsnReveal}
+        onBlur={() => setShowSsn(false)}
+        style={{
+          border: `1px solid ${colors.border}`,
+          borderRadius: 9,
+          background: colors.pale,
+          color: colors.navy,
+          padding: "7px 10px",
+          cursor: "pointer",
+          fontSize: 12,
+          fontWeight: 700,
+        }}
+      >
+        {showSsn
+          ? loadingSsn
+            ? "Loading..."
+            : ssnValue || "Unavailable"
+          : "Hover to reveal"}
+      </button>
+
+      <button
+        type="button"
+        title="Permanently delete SSN"
+        onClick={() => setShowDeleteSsnModal(true)}
+        style={{
+          width: 34,
+          height: 34,
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          border: "1px solid #F2CACA",
+          borderRadius: 9,
+          background: "#FFF1F1",
+          color: "#C62828",
+          cursor: "pointer",
+        }}
+      >
+        <Trash2 size={16} />
+      </button>
+    </>
+  ) : (
+    <span
+      style={{
+        color: "#B42318",
+        fontSize: 12,
+        fontWeight: 700,
+      }}
+    >
+      SSN Deleted / Not Available
+    </span>
+  )}
+</div>
 
             <p
               style={{
@@ -3648,6 +3766,115 @@ const handleDeleteLicense = async (licenseId: string) => {
   caregiverEmail={provider.email}
   publicCaregiverId={provider.providerInfo?.publicProviderId}
 />
+
+{showDeleteSsnModal && (
+  <div
+    style={{
+      position: "fixed",
+      inset: 0,
+      background: "rgba(15, 23, 42, 0.60)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 9999,
+      padding: 20,
+    }}
+  >
+    <div
+      style={{
+        width: "100%",
+        maxWidth: 430,
+        background: "#FFFFFF",
+        borderRadius: 18,
+        padding: 26,
+        boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
+      }}
+    >
+      <div
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 14,
+          background: "#FFF1F1",
+          color: "#C62828",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          marginBottom: 16,
+        }}
+      >
+        <Trash2 size={23} />
+      </div>
+
+      <h3
+        style={{
+          margin: "0 0 10px",
+          color: "#14344A",
+          fontSize: 19,
+          fontWeight: 800,
+        }}
+      >
+        Permanently Delete SSN?
+      </h3>
+
+      <p
+        style={{
+          color: "#667085",
+          fontSize: 13,
+          lineHeight: 1.7,
+          margin: "0 0 22px",
+        }}
+      >
+        Are you sure you want to permanently delete this caregiver's
+        SSN from the database? This action cannot be undone.
+      </p>
+
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: 10,
+          flexWrap: "wrap",
+        }}
+      >
+        <button
+          type="button"
+          disabled={deletingSsn}
+          onClick={() => setShowDeleteSsnModal(false)}
+          style={{
+            padding: "11px 18px",
+            border: "1px solid #D0D5DD",
+            borderRadius: 9,
+            background: "#FFFFFF",
+            color: "#344054",
+            fontWeight: 700,
+            cursor: deletingSsn ? "not-allowed" : "pointer",
+          }}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          disabled={deletingSsn}
+          onClick={handleDeleteSsn}
+          style={{
+            padding: "11px 18px",
+            border: "none",
+            borderRadius: 9,
+            background: "#C62828",
+            color: "#FFFFFF",
+            fontWeight: 700,
+            cursor: deletingSsn ? "not-allowed" : "pointer",
+            opacity: deletingSsn ? 0.65 : 1,
+          }}
+        >
+          {deletingSsn ? "Deleting..." : "Yes, Delete SSN"}
+        </button>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 };

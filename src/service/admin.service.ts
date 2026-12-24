@@ -654,3 +654,30 @@ export const uploadAdminProfilePhoto = async (
 };
 
 
+
+// ======================================
+// ADMIN CAREGIVER SSN DELETE API
+// ======================================
+
+export interface DeleteCaregiverSSNResponse {
+  success: boolean;
+  message: string;
+  data?: {
+    caregiverId: string;
+    ssnDeleted: boolean;
+  };
+}
+
+export const deleteCaregiverSSN = async (
+  userId: string
+): Promise<DeleteCaregiverSSNResponse> => {
+  if (!userId) {
+    throw new Error("Caregiver ID is required");
+  }
+
+  return api.delete<DeleteCaregiverSSNResponse>(
+    `/admin/caregivers/${encodeURIComponent(userId)}/ssn`
+  );
+};
+
+
