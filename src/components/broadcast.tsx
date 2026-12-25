@@ -31,6 +31,7 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, 
   </div>
 );
 
+// Sirf UI selection ke liye. API mein servId bhejte hain.
 const keyOf = (service: any) => String(service._id || service.servId);
 
 const defaultHours = (s: any) =>
@@ -48,7 +49,7 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
   const [services, setServices] = useState<any[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  // serviceId -> hours
+  // selection key -> hours
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [form, setForm] = useState({
     scheduledDate: "", startTime: "", endTime: "", timeZone: "",
@@ -111,10 +112,13 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
     event.preventDefault();
     if (submitting) return;
 
-    const serviceIds = Object.keys(selected);
-    if (!serviceIds.length) return void toast.error("Please select at least one service.");
-    if (serviceIds.some((key) => !(Number(selected[key]) > 0))) {
+    const serviceKeys = Object.keys(selected);
+    if (!serviceKeys.length) return void toast.error("Please select at least one service.");
+    if (serviceKeys.some((key) => !(Number(selected[key]) > 0))) {
       return void toast.error("Please enter valid hours for each service.");
+    }
+    if (serviceKeys.some((key) => !findService(key)?.servId)) {
+      return void toast.error("Selected service ka servId catalog mein missing hai.");
     }
     if (duration <= 0) return void toast.error("End time must be later than start time.");
 
@@ -131,12 +135,15 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
       setSubmitting(true);
       const response: any = await createAdminBroadcast({
         requesterId,
-        serviceId: findService(serviceIds[0])?.categoryId,
-        pricingLines: serviceIds.map((key) => ({
-          serviceId: key,
-          categoryId: findService(key)?.categoryId,
-          hours: Number(selected[key]),
-        })),
+        serviceId: findService(serviceKeys[0])?.categoryId,
+        pricingLines: serviceKeys.map((key) => {
+          const service = findService(key);
+          return {
+            serviceId: String(service.servId), // pricing servId se save hoti hai
+            categoryId: service.categoryId,
+            hours: Number(selected[key]),
+          };
+        }),
         scheduledDate: form.scheduledDate,
         scheduledTime: { start: form.startTime, end: form.endTime },
         schedulingTimeZone: form.timeZone,
