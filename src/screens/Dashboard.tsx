@@ -508,8 +508,8 @@ const Dashboard: React.FC = () => {
 
   const quickActions = [
     {
-      title: "Manage status",
-      subtitle: "View all status updates",
+      title: "Manage Status",
+      subtitle: "View All Status Updates",
        icon: <Activity size={17} />,
       color: "#2385E8",
       bg: "#EAF3FF",
@@ -518,7 +518,7 @@ const Dashboard: React.FC = () => {
     },
     {
       title: "License Management",
-      subtitle: "view all licenses",
+      subtitle: "View All Licenses",
       icon: <FileBadge size={17} />,
       color: "#13A995",
       bg: "#E6F8F5",
@@ -527,7 +527,7 @@ const Dashboard: React.FC = () => {
     },
     {
       title: "Manage Services",
-      subtitle: "Services & categories",
+      subtitle: "Services & Categories",
       icon: <Layers3 size={19} />,
       color: "#8B63D9",
       bg: "#F2EDFF",
@@ -535,7 +535,7 @@ const Dashboard: React.FC = () => {
     },
     {
       title: "Payment Receipts",
-      subtitle: "View transactions",
+      subtitle: "View Transactions",
       icon: <Receipt size={19} />,
       color: "#D38A2F",
       bg: "#FFF5E7",
@@ -543,15 +543,15 @@ const Dashboard: React.FC = () => {
     },
     {
       title: "View Pricing",
-      subtitle: "Manage pricing plans",
+      subtitle: "Manage Pricing Plans",
       icon: <Tag size={19} />,
       color: "#13A995",
       bg: "#E6F8F5",
       onClick: () => navigate("/view-pricing"),
     },
      {
-      title: "state milestone",
-      subtitle: "view all state milestones",
+      title: "State Milestone",
+      subtitle: "View All State Milestones",
       icon: <Route size={17} />,
       color: "#601b0d",
       bg: "#f7e7e3",
@@ -630,7 +630,7 @@ const Dashboard: React.FC = () => {
         <StatCard
           title="Total Requesters"
           value={formatNumber(totalUsers)}
-          subtitle="Registered users"
+          subtitle="Registered Users"
           icon={<FaUsers size={23} />}
           gradient="linear-gradient(135deg, #1689EF, #1761D5)"
           iconBackground="rgba(255,255,255,.19)"
@@ -644,7 +644,7 @@ const Dashboard: React.FC = () => {
         <StatCard
           title="Total Caregivers"
           value={formatNumber(totalProviders)}
-          subtitle="Registered caregivers "
+          subtitle="Registered Caregivers "
           icon={<FaUserTie size={23} />}
           gradient="linear-gradient(135deg, #174766, #14344A)"
           iconBackground="rgba(255,255,255,.17)"
@@ -658,7 +658,7 @@ const Dashboard: React.FC = () => {
         <StatCard
           title="Total Bookings"
           value={formatNumber(totalBookings)}
-          subtitle="All bookings"
+          subtitle="All Bookings"
           icon={<CalendarDays size={25} />}
           gradient="linear-gradient(135deg, #13BBAA, #119786)"
           iconBackground="rgba(255,255,255,.19)"
@@ -670,7 +670,7 @@ const Dashboard: React.FC = () => {
         <StatCard
           title="Overall Revenue"
           value={formatCurrency(totalRevenue)}
-          subtitle="Total reported revenue"
+          subtitle="Total Reported Revenue"
           icon={<FaDollarSign size={24} />}
           gradient="linear-gradient(135deg, #36C987, #13A36C)"
           iconBackground="rgba(255,255,255,.19)"
@@ -694,7 +694,7 @@ const Dashboard: React.FC = () => {
 
         <Panel
           title="Service Categories Analytics"
-          subtitle="Number of services available in each category"
+          subtitle="Number Of Services Available In Each Category"
           action={
             <button
               onClick={() => navigate("/services")}
@@ -753,7 +753,7 @@ const Dashboard: React.FC = () => {
 
         <Panel
           title="Quick Management"
-          subtitle="Access important admin modules"
+          subtitle="Access Important Admin Modules"
         >
           <div
             style={{
@@ -830,7 +830,7 @@ const Dashboard: React.FC = () => {
 
         <Panel
           title="Caregiver Verification"
-          subtitle="Caregiver verification overview"
+          subtitle="Caregiver Verification Overview"
         >
           <div
             style={{
@@ -908,7 +908,7 @@ const Dashboard: React.FC = () => {
 
         <Panel
           title="Booking Completion"
-          subtitle="Completed vs not completed bookings"
+          subtitle="Completed Vs Not Completed Bookings"
         >
           <div
             style={{
@@ -1000,7 +1000,7 @@ const Dashboard: React.FC = () => {
 
         <Panel
           title="Platform Summary"
-          subtitle="Current platform resources"
+          subtitle="Current Platform Resources"
         >
           {[
             {

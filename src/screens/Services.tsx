@@ -308,7 +308,7 @@ const filteredCategories = useMemo(() => {
 
           <input
             type="text"
-            placeholder="Search category or service..."
+            placeholder="Search Category Or Service..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{

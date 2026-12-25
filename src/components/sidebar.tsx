@@ -69,7 +69,7 @@ const Sidebar = () => {
       icon: <Ticket size={20} />,
     },
     {
-      name: "View code",
+      name: "View Code",
       path: "/access-codes",
       icon: <MapPin size={20} />
 

@@ -118,49 +118,49 @@ const FIELD_TYPES: {
   {
     value: "text",
     label: "Text input",
-    description: "Short one-line answer",
+    description: "Short One-Line Answer",
     icon: <Type size={17} />,
   },
   {
     value: "checkbox",
     label: "Checkbox",
-    description: "Pick one or more options",
+    description: "Pick One Or More Options",
     icon: <CheckSquare size={17} />,
   },
   {
     value: "radio",
     label: "Radio buttons",
-    description: "Pick exactly one option",
+    description: "Pick Exactly One Option",
     icon: <CircleDot size={17} />,
   },
   {
     value: "yesNo",
     label: "Yes / No",
-    description: "Simple two-way choice",
+    description: "Simple Two-way Choice",
     icon: <ToggleLeft size={17} />,
   },
   {
     value: "yesNoDontKnow",
     label: "Yes / No / Don't know",
-    description: "Three-way choice",
+    description: "Three-way Choice",
     icon: <CircleHelp size={17} />,
   },
   {
     value: "address",
     label: "Address",
-    description: "Street, city, state, ZIP",
+    description: "Street, City, State, ZIP",
     icon: <MapPin size={17} />,
   },
   {
     value: "milesSlider",
     label: "Miles slider",
-    description: "Distance range",
+    description: "Distance Range",
     icon: <SlidersHorizontal size={17} />,
   },
   {
     value: "remarks",
     label: "Remarks / Long text",
-    description: "Multi-line answer",
+    description: "Multi-Line Answer",
     icon: <AlignLeft size={17} />,
   },
 ];
@@ -997,7 +997,7 @@ const Questionaries: React.FC = () => {
               className="qa-btn qa-btn--primary"
             >
               <Plus size={17} />
-              New questionnaire
+              New Questionnaire
             </button>
           </div>
         </header>
@@ -1008,15 +1008,15 @@ const Questionaries: React.FC = () => {
           <div className="qa-banner" role="alert">
             <AlertTriangle size={19} />
             <p>
-              The service catalog could not be loaded, so you can't create
-              or edit questionnaires yet.
+              The Service Catalog Could Not Be Loaded, So You Can't Create
+              Or Edit Questionnaires Yet.
             </p>
             <button
               type="button"
               className="qa-btn qa-btn--soft qa-btn--sm"
               onClick={() => void fetchCatalog()}
             >
-              Try again
+              Try Again
             </button>
           </div>
         )}
@@ -1026,9 +1026,9 @@ const Questionaries: React.FC = () => {
         <section className="qa-stats" aria-label="Summary">
           <StatCard
             icon={<ClipboardList size={20} />}
-            label="Total templates"
+            label="Total Templates"
             value={templates.length}
-            hint="Show all"
+            hint="Show All"
             tone="sky"
             selected={statusFilter === "all"}
             onClick={() => setStatusFilter("all")}
@@ -1038,7 +1038,7 @@ const Questionaries: React.FC = () => {
             icon={<CheckCircle2 size={20} />}
             label="Active"
             value={activeCount}
-            hint="Filter active only"
+            hint="Filter Active Only"
             tone="green"
             selected={statusFilter === "active"}
             onClick={() => setStatusFilter("active")}
@@ -1048,7 +1048,7 @@ const Questionaries: React.FC = () => {
             icon={<Activity size={20} />}
             label="Inactive"
             value={inactiveCount}
-            hint="Filter inactive only"
+            hint="Filter Inactive Only"
             tone="amber"
             selected={statusFilter === "inactive"}
             onClick={() => setStatusFilter("inactive")}
@@ -1056,9 +1056,9 @@ const Questionaries: React.FC = () => {
 
           <StatCard
             icon={<CircleHelp size={20} />}
-            label="Total questions"
+            label="Total Questions"
             value={questionCount}
-            hint="Across all templates"
+            hint="Across All Templates"
             tone="violet"
           />
         </section>
@@ -1087,13 +1087,13 @@ const Questionaries: React.FC = () => {
                 type="text"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by service, title or keyword"
-                aria-label="Search questionnaires"
+                placeholder="Search By Service, Title or Keyword"
+                aria-label="Search Questionnaires"
               />
               {search && (
                 <button
                   type="button"
-                  aria-label="Clear search"
+                  aria-label="Clear Search"
                   onClick={() => setSearch("")}
                 >
                   <X size={15} />
@@ -1105,9 +1105,9 @@ const Questionaries: React.FC = () => {
               <select
                 value={categoryFilter}
                 onChange={(event) => setCategoryFilter(event.target.value)}
-                aria-label="Filter by category"
+                aria-label="Filter By Category"
               >
-                <option value="all">All categories</option>
+                <option value="all">All Categories</option>
                 {categoryOptions.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
@@ -1123,12 +1123,12 @@ const Questionaries: React.FC = () => {
                 onChange={(event) =>
                   setSortBy(event.target.value as SortKey)
                 }
-                aria-label="Sort questionnaires"
+                aria-label="Sort Questionnaires"
               >
                 <option value="default">Sort: Default</option>
                 <option value="name">Sort: Service A–Z</option>
-                <option value="questions">Sort: Most questions</option>
-                <option value="active">Sort: Active first</option>
+                <option value="questions">Sort: Most Questions</option>
+                <option value="active">Sort: Active First</option>
               </select>
               <ChevronDown size={15} />
             </div>
@@ -1155,7 +1155,7 @@ const Questionaries: React.FC = () => {
                 className="qa-link"
                 onClick={clearFilters}
               >
-                Clear filters
+                Clear Filters
               </button>
             )}
           </div>
@@ -1193,13 +1193,13 @@ const Questionaries: React.FC = () => {
 
                         <h3>
                           {templates.length === 0
-                            ? "No questionnaires yet"
-                            : "Nothing matches your filters"}
+                            ? "No Questionnaires Yet"
+                            : "Nothing Matches Your Filters"}
                         </h3>
 
                         <p>
                           {templates.length === 0
-                            ? "Create your first questionnaire to start collecting care needs from requesters."
+                            ? "Create Your First Questionnaire to start collecting care needs from requesters."
                             : "Try a different search term, or clear the filters to see everything."}
                         </p>
 
@@ -1210,7 +1210,7 @@ const Questionaries: React.FC = () => {
                             className="qa-btn qa-btn--primary"
                           >
                             <Plus size={16} />
-                            Create questionnaire
+                            Create Questionnaire
                           </button>
                         ) : (
                           <button
@@ -1218,7 +1218,7 @@ const Questionaries: React.FC = () => {
                             onClick={clearFilters}
                             className="qa-btn qa-btn--ghost"
                           >
-                            Clear filters
+                            Clear Filters
                           </button>
                         )}
                       </div>
@@ -1313,21 +1313,21 @@ const Questionaries: React.FC = () => {
                             </IconButton>
 
                             <IconButton
-                              title="Edit questionnaire"
+                              title="Edit Questionnaire"
                               onClick={() => openEditModal(template)}
                             >
                               <Pencil size={17} />
                             </IconButton>
 
                             <IconButton
-                              title="Duplicate as new"
+                              title="Duplicate As New"
                               onClick={() => openDuplicateModal(template)}
                             >
                               <Copy size={17} />
                             </IconButton>
 
                             <IconButton
-                              title="Delete questionnaire"
+                              title="Delete Questionnaire"
                               tone="danger"
                               disabled={deletingId === template._id}
                               onClick={() => handleDelete(template)}
@@ -1351,9 +1351,9 @@ const Questionaries: React.FC = () => {
           <div className="qa-panel__foot">
             <span>
               Showing {filteredTemplates.length} of {templates.length}{" "}
-              templates
+              Templates
             </span>
-            <span>Changes are saved directly to the backend.</span>
+            <span>Changes Are Saved Directly to the Backend.</span>
           </div>
         </section>
       </div>
@@ -1388,8 +1388,8 @@ const Questionaries: React.FC = () => {
                 <div>
                   <h2>
                     {editingTemplate
-                      ? "Edit questionnaire"
-                      : "Create questionnaire"}
+                      ? "Edit Questionnaire"
+                      : "Create Questionnaire"}
                   </h2>
                   <p>
                     {form.serviceTitle.trim() ||
@@ -1452,10 +1452,10 @@ const Questionaries: React.FC = () => {
                   <div className="qa-stack">
                     <div className="qa-card">
                       <div className="qa-card__head">
-                        <h3>Which service is this for?</h3>
+                        <h3>Which Service Is This For?</h3>
                         <p>
-                          Requesters will see these questions when they
-                          pick this service.
+                          Requesters Will See These Questions When They
+                          Pick This Service.
                         </p>
                       </div>
 
@@ -1487,7 +1487,7 @@ const Questionaries: React.FC = () => {
                                 required
                                 className="qa-input"
                               >
-                                <option value="">Select category</option>
+                                <option value="">Select Category</option>
                                 {categories.map((category) => (
                                   <option
                                     key={category.categoryId}
@@ -1520,7 +1520,7 @@ const Questionaries: React.FC = () => {
                                 disabled={!selectedServices.length}
                                 className="qa-input"
                               >
-                                <option value="">Select subservice</option>
+                                <option value="">Select Subservice</option>
                                 {selectedServices.map((service) => (
                                   <option
                                     key={service.servId}
@@ -1539,13 +1539,13 @@ const Questionaries: React.FC = () => {
 
                     <div className="qa-card">
                       <div className="qa-card__head">
-                        <h3>Titles and wording</h3>
-                        <p>What requesters read at the top of the form.</p>
+                        <h3>Titles And Wording</h3>
+                        <p>What Requesters Read At The Top Of The Form.</p>
                       </div>
 
                       <div className="qa-grid-2">
                         <FormField
-                          label="Parent title"
+                          label="Parent Title"
                           required
                           hint="Fills automatically from the category. You can still edit it."
                         >
@@ -1561,7 +1561,7 @@ const Questionaries: React.FC = () => {
                         </FormField>
 
                         <FormField
-                          label="Service title"
+                          label="Service Title"
                           required
                           hint="Fills automatically from the subservice. You can still edit it."
                         >
@@ -1592,7 +1592,7 @@ const Questionaries: React.FC = () => {
                         </FormField>
 
                         <FormField
-                          label="Service note"
+                          label="Service Note"
                           hint="Optional. A short note shown with the service."
                         >
                           <textarea
@@ -1610,8 +1610,8 @@ const Questionaries: React.FC = () => {
 
                     <div className="qa-card">
                       <div className="qa-card__head">
-                        <h3>Matching and visibility</h3>
-                        <p>Control when this questionnaire is used.</p>
+                        <h3>Matching And Visibility</h3>
+                        <p>Control When This Questionnaire Is Used.</p>
                       </div>
 
                       <FormField
@@ -1642,10 +1642,10 @@ const Questionaries: React.FC = () => {
 
                       <label className="qa-toggle-row">
                         <div>
-                          <p className="qa-strong">Questionnaire status</p>
+                          <p className="qa-strong">Questionnaire Status</p>
                           <p className="qa-muted">
-                            Only active questionnaires are returned by the
-                            active-template endpoint.
+                            Only Active Questionnaires Are Returned By The
+                            Active-Template Endpoint.
                           </p>
                         </div>
 
@@ -1661,7 +1661,7 @@ const Questionaries: React.FC = () => {
                           </span>
                           <Switch
                             checked={form.isActive}
-                            label="Toggle questionnaire status"
+                            label="Toggle Questionnaire Status"
                             onChange={() =>
                               updateForm("isActive", !form.isActive)
                             }
@@ -1678,12 +1678,12 @@ const Questionaries: React.FC = () => {
                   <div className="qa-stack">
                     <div className="qa-qtoolbar">
                       <p>
-                        <strong>{form.fields.length}</strong> question
+                        <strong>{form.fields.length}</strong> Question
                         {form.fields.length === 1 ? "" : "s"}
                         {form.fields.length > 0 && (
                           <>
                             {" "}
-                            · {countRequired(form.fields)} required
+                            · {countRequired(form.fields)} Required
                           </>
                         )}
                       </p>
@@ -1787,19 +1787,19 @@ const Questionaries: React.FC = () => {
                       }}
                     >
                       <AlertCircle size={15} />
-                      {issueCount} question{issueCount === 1 ? "" : "s"} need
-                      attention
+                      {issueCount} Question{issueCount === 1 ? "" : "s"} Need
+                      Attention
                     </button>
                   ) : (
                     <span>
-                      {form.fields.length} question
+                      {form.fields.length} Question
                       {form.fields.length === 1 ? "" : "s"} configured
                     </span>
                   )}
 
                   {isDirty && (
                     <span className="qa-dirty">
-                      <i /> Unsaved changes
+                      <i /> Unsaved Changes
                     </span>
                   )}
                 </div>
@@ -1919,8 +1919,8 @@ const Questionaries: React.FC = () => {
                     </div>
 
                     <span className="qa-count">
-                      {viewTemplate.fields?.length ?? 0} questions ·{" "}
-                      {countRequired(viewTemplate.fields)} required
+                      {viewTemplate.fields?.length ?? 0} Questions ·{" "}
+                      {countRequired(viewTemplate.fields)} Required
                     </span>
                   </div>
 
@@ -1950,12 +1950,12 @@ const Questionaries: React.FC = () => {
 
                   <div>
                     <h3 className="qa-section-title">
-                      Questions and answer settings
+                      Questions And Answer Settings
                     </h3>
 
                     {!viewTemplate.fields?.length ? (
                       <div className="qa-empty qa-empty--dashed">
-                        <p>No questions configured.</p>
+                        <p>No Questions Configured.</p>
                       </div>
                     ) : (
                       <div className="qa-vlist">

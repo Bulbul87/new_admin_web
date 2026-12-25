@@ -651,7 +651,7 @@ const ServiceCrudScreen: React.FC = () => {
               >
                 Service Catalog
               </h1>
-              <p>Manage service categories and services available to customers.</p>
+              <p>Manage Service Categories And Services Available To Customers.</p>
             </div>
           </div>
         </div>
@@ -741,7 +741,7 @@ const ServiceCrudScreen: React.FC = () => {
           <Search size={18} />
           <input
             type="text"
-            placeholder="Search categories, services or service ID..."
+            placeholder="Search Categories, Services or Service ID..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -757,7 +757,7 @@ const ServiceCrudScreen: React.FC = () => {
       {loading ? (
         <div className="service-loading">
           <Loader2 size={30} className="spin" />
-          <span>Loading service catalog...</span>
+          <span>Loading Service Catalog...</span>
         </div>
       ) : filteredCategories.length === 0 ? (
         <div className="service-empty">
@@ -810,7 +810,7 @@ const ServiceCrudScreen: React.FC = () => {
                     </div>
 
                     <div className="service-category-meta">
-                      <span>{services.length} service{services.length === 1 ? "" : "s"}</span>
+                      <span>{services.length} Service{services.length === 1 ? "" : "s"}</span>
                       
                      
                      
@@ -853,9 +853,9 @@ const ServiceCrudScreen: React.FC = () => {
                   <div className="service-category-body">
                     {services.length === 0 ? (
                       <div className="service-no-services">
-                        <span>No services in this category.</span>
+                        <span>No Services In This Category.</span>
                         <button type="button" onClick={() => openCreateService(category)}>
-                          Add first service
+                          Add First Service
                         </button>
                       </div>
                     ) : (
@@ -971,8 +971,8 @@ const ServiceCrudScreen: React.FC = () => {
                 </h2>
                 <p>
                   {modal.includes("category")
-                    ? "Configure the service category details."
-                    : `Manage service under ${selectedCategory?.categoryName || "category"}.`}
+                    ? "Configure The Service Category Details."
+                    : `Manage Service Under ${selectedCategory?.categoryName || "Category"}.`}
                 </p>
               </div>
 
@@ -1068,8 +1068,8 @@ const ServiceCrudScreen: React.FC = () => {
                   />
                   <span className="service-toggle-ui" />
                   <span>
-                    <strong>Active category</strong>
-                    <small>Category will be available in the catalog.</small>
+                    <strong>Active Category</strong>
+                    <small>Category Will Be Available In The Catalog.</small>
                   </span>
                 </label>
               </div>
@@ -1242,8 +1242,8 @@ const ServiceCrudScreen: React.FC = () => {
                   />
                   <span className="service-toggle-ui" />
                   <span>
-                    <strong>Active service</strong>
-                    <small>Service will be available for booking.</small>
+                    <strong>Active Service</strong>
+                    <small>Service Will Be Available For Booking.</small>
                   </span>
                 </label>
               </div>
