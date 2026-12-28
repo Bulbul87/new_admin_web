@@ -30,6 +30,15 @@ export interface AdminBroadcastPayload {
   pricingLines?: { serviceId: string; hours: number; categoryId?: string }[];
   specialInstructions?: string;
   radius?: number;
+  careNeedsAssessment?: Record<
+  string,
+  {
+    multi?: Record<string, string[]>;
+    single?: Record<string, string>;
+    text?: Record<string, string>;
+    uploadLabel?: string;
+  }
+>;
 }
 
 export interface AdminBroadcastResponse {

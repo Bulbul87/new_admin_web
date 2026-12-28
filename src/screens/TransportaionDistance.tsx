@@ -362,7 +362,7 @@ const TransportationDistance: React.FC = () => {
                     </div>
 
                       <div className="transport-field">
-                        <label>price per miles <span>*</span></label>
+                        <label>Price Per Miles <span>*</span></label>
                         <div className="transport-input-wrap">
                             <ArrowLeftRight size={18} />
                             <input
@@ -550,7 +550,7 @@ const TransportationDistance: React.FC = () => {
                 </div>
 
                 <div className="transport-table-footer">
-                    Showing {filteredRecords.length} of {records.length} states
+                    Showing {filteredRecords.length} of {records.length} States
                 </div>
             </div>
         </div>

@@ -592,15 +592,15 @@ const StatusTemplates: React.FC = () => {
         <div className="sst-hero-bottom">
           <div className="sst-hero-feature">
             <Zap size={15} />
-            <span>Dynamic template controls</span>
+            <span>Dynamic Template Controls</span>
           </div>
           <div className="sst-hero-feature">
             <Bell size={15} />
-            <span>Push notification management</span>
+            <span>Push Notification Management</span>
           </div>
           <div className="sst-hero-feature">
             <ShieldCheck size={15} />
-            <span>Default template protection</span>
+            <span>Default Template Protection</span>
           </div>
         </div>
       </div>
@@ -687,7 +687,7 @@ const StatusTemplates: React.FC = () => {
             </p>
           </div>
           <div className="sst-result-count">
-            {filteredTemplates.length} results
+            {filteredTemplates.length} Results
           </div>
         </div>
 
@@ -700,7 +700,7 @@ const StatusTemplates: React.FC = () => {
               onChange={(e) => setSearch(e.target.value)}
             />
             {search && (
-              <button onClick={() => setSearch("")} title="Clear search">
+              <button onClick={() => setSearch("")} title="Clear Search">
                 <X size={15} />
               </button>
             )}
@@ -857,7 +857,7 @@ const StatusTemplates: React.FC = () => {
                   {!item.isDefault && (
                     <button
                       className="sst-icon-btn sst-delete-btn"
-                      title="Delete custom template"
+                      title="Delete Custom Template"
                       disabled={actionId === item._id}
                       onClick={() => handleDelete(item)}
                     >
@@ -991,7 +991,7 @@ const StatusTemplates: React.FC = () => {
                   <span className="sst-section-number">01</span>
                   <div>
                     <h3>Basic Information</h3>
-                    <p>Identify the template and event</p>
+                    <p>Identify The Template and Event</p>
                   </div>
                 </div>
 
@@ -1123,7 +1123,7 @@ const StatusTemplates: React.FC = () => {
                         setField("openScreen", e.target.value)
                       }
                     >
-                      <option value="">Select screen</option>
+                      <option value="">Select Screen</option>
                       {screenOptions.map((screen: any) => (
                         <option
                           key={optionValue(screen)}
@@ -1166,7 +1166,7 @@ const StatusTemplates: React.FC = () => {
                 </div>
 
                 <div className="sst-variable-insert-toolbar">
-                  <label>Insert into</label>
+                  <label>Insert Into</label>
                   <select
                     value={variableTarget}
                     onChange={(e) =>

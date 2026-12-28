@@ -313,7 +313,7 @@ const VideoManagement: React.FC = () => {
           </div>
 
           <div>
-            <h1>How to Use Video</h1>
+            <h1>How To Use Video</h1>
 
             <p>
               Manage the instructional video displayed in the
@@ -374,7 +374,7 @@ const VideoManagement: React.FC = () => {
           <button
             onClick={clearMessage}
             className="video-alert-close"
-            aria-label="Close notification"
+            aria-label="Close Notification"
           >
             <X size={17} />
           </button>
@@ -396,7 +396,7 @@ const VideoManagement: React.FC = () => {
             {video?.isPlaceholder ? (
               <span className="video-status placeholder">
                 <Info size={13} />
-                Default placeholder video
+                Default Placeholder Video
               </span>
             ) : (
               <span className="video-status active">
@@ -428,7 +428,7 @@ const VideoManagement: React.FC = () => {
             ) : (
               <div className="video-empty-preview">
                 <PlayCircle size={54} />
-                <p>Video preview unavailable</p>
+                <p>Video Preview Unavailable</p>
               </div>
             )}
           </div>
@@ -557,12 +557,12 @@ const VideoManagement: React.FC = () => {
             <div className="video-requirement">
               <div>
                 <CheckCircle2 size={17} />
-                <span>MP4 video format</span>
+                <span>MP4 Video Format</span>
               </div>
 
               <div>
                 <CheckCircle2 size={17} />
-                <span>H.264 video codec</span>
+                <span>H.264 Video Codec</span>
               </div>
 
               <div>
@@ -572,14 +572,14 @@ const VideoManagement: React.FC = () => {
 
               <div>
                 <CheckCircle2 size={17} />
-                <span>720p resolution recommended</span>
+                <span>720p Resolution Recommended</span>
               </div>
             </div>
 
             {uploading && (
               <div className="video-progress-section">
                 <div className="video-progress-heading">
-                  <span>Uploading video...</span>
+                  <span>Uploading Video...</span>
 
                   <strong>{progress}%</strong>
                 </div>
@@ -633,27 +633,27 @@ const VideoManagement: React.FC = () => {
             </div>
 
             <div className="video-guideline-row">
-              <span>Supported format</span>
+              <span>Supported Format</span>
               <strong>MP4</strong>
             </div>
 
             <div className="video-guideline-row">
-              <span>Video codec</span>
+              <span>Video Codec</span>
               <strong>H.264</strong>
             </div>
 
             <div className="video-guideline-row">
-              <span>Maximum file size</span>
+              <span>Maximum File Size</span>
               <strong>100 MB</strong>
             </div>
 
             <div className="video-guideline-row">
-              <span>Recommended resolution</span>
+              <span>Recommended Resolution</span>
               <strong>720p</strong>
             </div>
 
             <div className="video-guideline-row">
-              <span>Upload method</span>
+              <span>Upload Method</span>
               <strong>Chunked Upload</strong>
             </div>
 

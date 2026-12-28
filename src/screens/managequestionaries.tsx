@@ -1372,7 +1372,7 @@ const Questionaries: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-label={
-              editingTemplate ? "Edit questionnaire" : "Create questionnaire"
+              editingTemplate ? "Edit Questionnaire" : "Create Questionnaire"
             }
           >
             <div className="qa-sheet__head">
@@ -1402,7 +1402,7 @@ const Questionaries: React.FC = () => {
                 type="button"
                 onClick={requestCloseEditor}
                 disabled={saving}
-                aria-label="Close editor"
+                aria-label="Close Editor"
                 className="qa-icon-btn"
               >
                 <X size={20} />
@@ -1601,7 +1601,7 @@ const Questionaries: React.FC = () => {
                             onChange={(event) =>
                               updateForm("serviceNote", event.target.value)
                             }
-                            placeholder="Add a short note..."
+                            placeholder="Add a Short Note..."
                             className="qa-input"
                           />
                         </FormField>
@@ -1708,7 +1708,7 @@ const Questionaries: React.FC = () => {
                         <div className="qa-empty__icon">
                           <CircleHelp size={26} />
                         </div>
-                        <h3>No questions yet</h3>
+                        <h3>No Questions Yet</h3>
                         <p>
                           Pick a question type to add your first question.
                         </p>
@@ -1741,7 +1741,7 @@ const Questionaries: React.FC = () => {
                         </div>
 
                         <div className="qa-addwrap">
-                          <p>Add another question</p>
+                          <p>Add Another Question</p>
                           <AddQuestionBar onAdd={addQuestion} />
                         </div>
                       </>
@@ -1827,8 +1827,8 @@ const Questionaries: React.FC = () => {
                     {saving
                       ? "Saving..."
                       : editingTemplate
-                        ? "Save changes"
-                        : "Create questionnaire"}
+                        ? "Save Changes"
+                        : "Create Questionnaire"}
                   </button>
                 </div>
               </div>
@@ -1850,7 +1850,7 @@ const Questionaries: React.FC = () => {
             className="qa-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Questionnaire details"
+            aria-label="Questionnaire Details"
           >
             <div className="qa-modal__hero">
               <div className="qa-modal__hero-main">
@@ -1858,7 +1858,7 @@ const Questionaries: React.FC = () => {
                   <FileText size={22} />
                 </div>
                 <div>
-                  <p className="qa-modal__eyebrow">Questionnaire details</p>
+                  <p className="qa-modal__eyebrow">Questionnaire Details</p>
                   <h2>
                     {viewTemplate.serviceTitle || "Untitled questionnaire"}
                   </h2>
@@ -1871,7 +1871,7 @@ const Questionaries: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setViewTemplate(null)}
-                aria-label="Close details"
+                aria-label="Close Details"
                 className="qa-icon-btn qa-icon-btn--light"
               >
                 <X size={20} />
@@ -1890,7 +1890,7 @@ const Questionaries: React.FC = () => {
                 active={viewTab === "preview"}
                 onClick={() => setViewTab("preview")}
               >
-                Requester preview
+                Requester Preview
               </TabButton>
             </div>
 
@@ -1902,7 +1902,7 @@ const Questionaries: React.FC = () => {
                       <Switch
                         checked={Boolean(viewTemplate.isActive)}
                         busy={togglingId === viewTemplate._id}
-                        label="Toggle questionnaire status"
+                        label="Toggle Questionnaire Status"
                         onChange={() =>
                           void handleToggleStatus(viewTemplate)
                         }
@@ -1926,15 +1926,15 @@ const Questionaries: React.FC = () => {
 
                   <div className="qa-grid-2">
                     <InfoItem
-                      label="Parent title"
+                      label="Parent Title"
                       value={viewTemplate.parentTitle}
                     />
                     <InfoItem
-                      label="Service title"
+                      label="Service Title"
                       value={viewTemplate.serviceTitle}
                     />
                     <InfoItem
-                      label="Service note"
+                      label="Service Note"
                       value={viewTemplate.serviceNote}
                     />
                     <InfoItem
@@ -2008,7 +2008,7 @@ const Questionaries: React.FC = () => {
                               {field.kind === "milesSlider" && (
                                 <p className="qa-muted">
                                   Range: {field.minMiles ?? 0}–
-                                  {field.maxMiles ?? 100} miles · Default:{" "}
+                                  {field.maxMiles ?? 100} Miles · Default:{" "}
                                   {field.defaultMiles ?? 0}
                                 </p>
                               )}
@@ -2066,7 +2066,7 @@ const Questionaries: React.FC = () => {
                   className="qa-btn qa-btn--primary"
                 >
                   <Pencil size={16} />
-                  Edit questionnaire
+                  Edit Questionnaire
                 </button>
               </div>
             </div>
@@ -2147,7 +2147,7 @@ const Questionaries: React.FC = () => {
           <button
             type="button"
             onClick={() => setNotice(null)}
-            aria-label="Dismiss notification"
+            aria-label="Dismiss Notification"
           >
             <X size={16} />
           </button>
@@ -2237,7 +2237,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
               )}
               {OPTION_TYPES.includes(field.kind) && (
                 <span className="qa-muted">
-                  {optionCount} option{optionCount === 1 ? "" : "s"}
+                  {optionCount} Option{optionCount === 1 ? "" : "s"}
                 </span>
               )}
               {issue && (
@@ -2261,17 +2261,17 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
             <ArrowUp size={16} />
           </IconButton>
           <IconButton
-            title="Move down"
+            title="Move Down"
             disabled={index === total - 1}
             onClick={() => onMove(1)}
           >
             <ArrowDown size={16} />
           </IconButton>
-          <IconButton title="Duplicate question" onClick={onDuplicate}>
+          <IconButton title="Duplicate Question" onClick={onDuplicate}>
             <Copy size={16} />
           </IconButton>
           <IconButton
-            title="Remove question"
+            title="Remove Question"
             tone="danger"
             onClick={onRemove}
           >
@@ -2282,18 +2282,18 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
 
       {open && (
         <div className="qa-qbody">
-          <FormField label="Question label" required>
+          <FormField label="Question Label" required>
             <input
               value={field.label}
               onChange={(event) => onChange({ label: event.target.value })}
-              placeholder="Enter the question shown to the requester"
+              placeholder="Enter The Question Shown To The Requester"
               className="qa-input"
               autoFocus={!field.label}
             />
           </FormField>
 
           <div className="qa-field">
-            <span className="qa-label">Answer type</span>
+            <span className="qa-label">Answer Type</span>
             <div className="qa-typegrid" role="radiogroup">
               {FIELD_TYPES.map((type) => (
                 <button
@@ -2334,7 +2334,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
               {field.kind === "checkbox" && (
                 <FormField
                   as="div"
-                  label="Exclusive options"
+                  label="Exclusive Options"
                   hint="Optional. Choosing one of these clears the others — e.g. “None of the above”."
                 >
                   <ChipInput
@@ -2369,7 +2369,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
 
           {field.kind === "milesSlider" && (
             <div className="qa-grid-4">
-              <FormField label="Minimum miles">
+              <FormField label="Minimum Miles">
                 <input
                   type="number"
                   min={0}
@@ -2381,7 +2381,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                 />
               </FormField>
 
-              <FormField label="Middle miles">
+              <FormField label="Middle Miles">
                 <input
                   type="number"
                   min={field.minMiles ?? 0}
@@ -2394,7 +2394,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                 />
               </FormField>
 
-              <FormField label="Maximum miles">
+              <FormField label="Maximum Miles">
                 <input
                   type="number"
                   min={0}
@@ -2406,7 +2406,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                 />
               </FormField>
 
-              <FormField label="Default miles">
+              <FormField label="Default Miles">
                 <input
                   type="number"
                   min={field.minMiles ?? 0}
@@ -2428,16 +2428,16 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                 onChange={(event) =>
                   onChange({ placeholder: event.target.value })
                 }
-                placeholder="Text shown inside the empty input"
+                placeholder="Text Shown Inside The Empty Input"
                 className="qa-input"
               />
             </FormField>
 
-            <FormField label="Hint / help text">
+            <FormField label="Hint / Help Text">
               <input
                 value={field.hint ?? ""}
                 onChange={(event) => onChange({ hint: event.target.value })}
-                placeholder="Optional helper text under the question"
+                placeholder="Optional Helper Text Under The Question"
                 className="qa-input"
               />
             </FormField>
@@ -2453,7 +2453,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                 }
               />
               <span>
-                <strong>Required question</strong>
+                <strong>Required Question</strong>
                 <small>The requester must answer this question.</small>
               </span>
             </label>
@@ -2685,7 +2685,7 @@ const QuestionnairePreview: React.FC<{
 
     {fields.length === 0 ? (
       <div className="qa-empty">
-        <p>Add questions to see them here.</p>
+        <p>Add Questions To See Them Here.</p>
       </div>
     ) : (
       <div className="qa-preview__list">

@@ -69,7 +69,7 @@ const Adminconfigscreen: React.FC = () => {
     const values = Object.values(settings);
 
     if (values.some((value) => !Number.isInteger(value) || value < 1 || value > 120)) {
-      setError('Please enter a valid age between 1 and 120.');
+      setError('Please Enter a Valid Age between 1 and 120.');
       setMessage('');
       return;
     }
@@ -182,7 +182,7 @@ const Adminconfigscreen: React.FC = () => {
               boxShadow: "0 4px 10px rgba(20, 52, 74, 0.2)",
             }}
           >
-          Categories activation
+          Categories Activation
           </button>
 
           <button
@@ -284,7 +284,7 @@ const Adminconfigscreen: React.FC = () => {
               boxShadow: "0 4px 10px rgba(20, 52, 74, 0.2)",
             }}
           >
-           video management 
+           Video Management 
           </button>
 
         </div>
@@ -334,7 +334,7 @@ const Adminconfigscreen: React.FC = () => {
                 Age Configuration
               </h3>
               <p style={{ margin: '5px 0 0', color: '#82909c', fontSize: '13px' }}>
-                Set minimum age requirements
+                Set Minimum Age Requirements
               </p>
             </div>
           </div>
@@ -365,7 +365,7 @@ const Adminconfigscreen: React.FC = () => {
                     style={inputStyle}
                   />
                   <small style={{ color: '#83919c', display: 'block', marginTop: '7px' }}>
-                    Minimum age required for registration
+                    Minimum Age Required For Registration
                   </small>
                 </div>
 
@@ -382,7 +382,7 @@ const Adminconfigscreen: React.FC = () => {
                     style={inputStyle}
                   />
                   <small style={{ color: '#83919c', display: 'block', marginTop: '7px' }}>
-                    Minimum age required to book a service
+                    Minimum Age Required To Book A Service
                   </small>
                 </div>
 
@@ -399,7 +399,7 @@ const Adminconfigscreen: React.FC = () => {
                     style={inputStyle}
                   />
                   <small style={{ color: '#83919c', display: 'block', marginTop: '7px' }}>
-                    Minimum age required for self-care eligibility
+                    Minimum Age Required For Self-Care Eligibility
                   </small>
                 </div>
               </div>
@@ -481,7 +481,7 @@ const Adminconfigscreen: React.FC = () => {
                     opacity: saving || resetting ? 0.65 : 1,
                   }}
                 >
-                  {resetting ? 'Resetting...' : 'Reset to Default'}
+                  {resetting ? 'Resetting...' : 'Reset To Default'}
                 </button>
               </div>
             </>

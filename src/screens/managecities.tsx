@@ -214,12 +214,12 @@ const Cities: React.FC = () => {
     const trimmedName = cityName.trim();
 
     if (!trimmedName) {
-      setError("Please enter a city name.");
+      setError("Please Enter a City Name.");
       return;
     }
 
     if (!selectedStateId) {
-      setError("Please select a state first.");
+      setError("Please Select a State First.");
       return;
     }
 
@@ -230,7 +230,7 @@ const Cities: React.FC = () => {
     );
 
     if (duplicate) {
-      setError("This city already exists in the selected state.");
+      setError("This City Already Exists In The Selected State.");
       return;
     }
 
@@ -241,10 +241,10 @@ const Cities: React.FC = () => {
       if (editingCity) {
         // Only the city name is updated. The stateId is never changed.
         await updateCityName(editingCity._id, trimmedName);
-        toast.success("City updated successfully.");
+        toast.success("City Updated Successfully.");
       } else {
         await createCity(trimmedName, selectedStateId);
-        toast.success("City added successfully.");
+        toast.success("City Added Successfully.");
       }
 
       setModalOpen(false);
@@ -473,7 +473,7 @@ const Cities: React.FC = () => {
               {loading ? "—" : states.length}
             </div>
             <div style={{ color: colors.muted, fontSize: 12, marginTop: 5 }}>
-              Available in the directory
+              Available In The Directory
             </div>
           </div>
 
@@ -494,7 +494,7 @@ const Cities: React.FC = () => {
               }}
             >
               <span style={{ color: colors.muted, fontSize: 13 }}>
-                Cities in Selected State
+                Cities In Selected State
               </span>
               <span
                 style={{
@@ -566,7 +566,7 @@ const Cities: React.FC = () => {
                   margin: "6px 0 0",
                 }}
               >
-                Select a state to view and manage its cities.
+                Select a State To View And Manage Its Cities.
               </p>
             </div>
 
@@ -778,7 +778,7 @@ const Cities: React.FC = () => {
                             animation: "citySpin 1s linear infinite",
                           }}
                         />
-                        Fetching states and cities...
+                        Fetching States and Cities...
                       </div>
                     </td>
                   </tr>
@@ -791,7 +791,7 @@ const Cities: React.FC = () => {
                         style={{ marginBottom: 10 }}
                       />
                       <div style={{ color: colors.navy, fontWeight: 700 }}>
-                        Select a state
+                        Select a State
                       </div>
                       <div style={{ marginTop: 6, fontSize: 13 }}>
                         Choose a state above to view its cities.
@@ -972,7 +972,7 @@ const Cities: React.FC = () => {
                 <strong style={{ color: colors.navy }}>
                   {filteredCities.length}
                 </strong>{" "}
-                cities
+                Cities
               </span>
 
               <div
@@ -987,7 +987,7 @@ const Cities: React.FC = () => {
                   disabled={safePage <= 1}
                   onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
                   style={paginationButton(safePage <= 1)}
-                  aria-label="Previous page"
+                  aria-label="Previous Page"
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -1043,7 +1043,7 @@ const Cities: React.FC = () => {
                     setCurrentPage((page) => Math.min(totalPages, page + 1))
                   }
                   style={paginationButton(safePage >= totalPages)}
-                  aria-label="Next page"
+                  aria-label="Next Page"
                 >
                   <ChevronRight size={16} />
                 </button>
@@ -1155,7 +1155,7 @@ const Cities: React.FC = () => {
                 type="button"
                 onClick={closeModal}
                 disabled={saving}
-                aria-label="Close modal"
+                aria-label="Close Modal"
                 style={{
                   display: "grid",
                   placeItems: "center",
@@ -1271,7 +1271,7 @@ const Cities: React.FC = () => {
                       setCityName(e.target.value);
                       if (error) setError("");
                     }}
-                    placeholder="Enter city name"
+                    placeholder="Enter City Name"
                     maxLength={100}
                     required
                     style={inputStyle}
@@ -1283,7 +1283,7 @@ const Cities: React.FC = () => {
                       margin: "7px 0 0",
                     }}
                   >
-                    {cityName.trim().length}/100 characters
+                    {cityName.trim().length}/100 Characters
                   </p>
                 </div>
               </div>

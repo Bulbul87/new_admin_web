@@ -563,7 +563,7 @@ useEffect(() => {
     // ----------------------------------------------
 
     if (!selectedStateId) {
-      nextErrors.state = "Please select a state.";
+      nextErrors.state = "Please Select a State.";
     }
 
     // ----------------------------------------------
@@ -576,7 +576,7 @@ useEffect(() => {
       requester < 0
     ) {
       nextErrors.requesterPrice =
-        "Enter a valid requester price.";
+        "Enter a Valid Requester Price.";
     }
 
     // ----------------------------------------------
@@ -589,7 +589,7 @@ useEffect(() => {
       provider < 0
     ) {
       nextErrors.providerPrice =
-        "Enter a valid Caregiver price.";
+        "Enter a Valid Caregiver Price.";
     }
 
     // Tax price validation
@@ -599,7 +599,7 @@ useEffect(() => {
       tax < 0
     ) {
       nextErrors.Tax =
-        "Enter a valid Tax .";
+        "Enter a Valid Tax .";
     }
  // service fees  validation
  if (
@@ -608,7 +608,7 @@ useEffect(() => {
       ServiceFees < 0
     ) {
       nextErrors.servicefees =
-        "Enter a valid Service Fees .";
+        "Enter a Valid Service Fees .";
     }
 
     setErrors(nextErrors);
@@ -625,7 +625,7 @@ useEffect(() => {
     if (selectedCategoryId && !resolvedCategoryId) {
       setStatus({
         type: "error",
-        text: "Selected category could not be resolved.",
+        text: "Selected Category Could Not Be Resolved.",
       });
 
       return;
@@ -638,7 +638,7 @@ useEffect(() => {
     if (selectedServiceId && !resolvedServiceId) {
       setStatus({
         type: "error",
-        text: "Selected service could not be resolved.",
+        text: "Selected Service Could Not Be Resolved.",
       });
 
       return;
@@ -701,7 +701,7 @@ useEffect(() => {
         type: "success",
         text:
           response.message ||
-          "Pricing updated successfully.",
+          "Pricing Updated Successfully.",
       });
 
       // ----------------------------------------------
@@ -1499,7 +1499,7 @@ loadExistingPricing(updatedRules);
                     marginBottom: 10,
                   }}
                 >
-                  Care giver Price
+                  Care Giver Price
                 </label>
 
                 <div
@@ -1530,7 +1530,7 @@ loadExistingPricing(updatedRules);
                         e.target.value
                       )
                     }
-                    placeholder="Caregiver Price"
+                    placeholder="Care Giver Price"
                     style={{
                       width: "100%",
                       padding:
@@ -1602,7 +1602,7 @@ loadExistingPricing(updatedRules);
                         e.target.value
                       )
                     }
-                    placeholder="Enter home care hourly cost tax "
+                    placeholder="Enter Home Care Hourly Cost Tax "
                     style={{
                       width: "100%",
                       padding:

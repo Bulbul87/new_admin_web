@@ -590,7 +590,7 @@ const clearFilters = () => {
         <Loader2 className="mr-3 h-6 w-6 animate-spin text-indigo-600" />
 
         <span className="text-lg font-medium text-slate-600">
-          Loading pricing rules...
+          Loading Pricing Rules...
         </span>
       </div>
     );
@@ -693,7 +693,7 @@ const clearFilters = () => {
             boxShadow: "0 4px 10px rgba(20, 52, 74, 0.2)",
           }}
         >
-         pricing management
+         Pricing Management
         </button>
           </div>
         </div>
@@ -913,7 +913,7 @@ const clearFilters = () => {
               fontSize: 20,
             }}
           >
-            All categories
+            All Categories
           </h4>
 
           <h1
@@ -1586,7 +1586,7 @@ alignItems:"center",
           color: "#64748b",
         }}
       >
-        Rows per page
+        Rows Per Page
       </span>
 
       <select

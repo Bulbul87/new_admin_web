@@ -1,8 +1,19 @@
-import React, { useEffect, useState } from "react";
-import { X } from "lucide-react";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { X, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
-import { createAdminBroadcast, US_TIME_ZONES } from "../service/adminbroadcastservice";
+import {
+  createAdminBroadcast,
+  US_TIME_ZONES,
+} from "../service/adminbroadcastservice";
 import { serviceApi } from "../service/service_catlog";
+import { findCareNeedsTemplate } from "../service/careNeedsQuestionCatalog";
+import type {
+  CareNeedsFieldDef,
+  CareNeedsTemplate,
+  CareNeedsStepAnswers,
+  CareNeedsAssessmentAnswers,
+} from "../service/careNeedsAssessmentTypes";
 
 interface Props {
   requester: any;
@@ -12,48 +23,370 @@ interface Props {
 }
 
 const inputStyle: React.CSSProperties = {
-  width: "100%", padding: "11px 13px", border: "1px solid #dbe4ec", borderRadius: 10,
-  color: "#14344A", background: "#fff", fontSize: 14, boxSizing: "border-box",
-};
-const readOnlyStyle: React.CSSProperties = { ...inputStyle, background: "#f1f5f9" };
-const labelStyle: React.CSSProperties = {
-  display: "block", marginBottom: 7, color: "#475569", fontSize: 13, fontWeight: 600,
-};
-const gridStyle: React.CSSProperties = {
-  display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
-  gap: 16, marginBottom: 20,
+  width: "100%",
+  padding: "11px 13px",
+  border: "1px solid #dbe4ec",
+  borderRadius: 10,
+  color: "#14344A",
+  background: "#fff",
+  fontSize: 14,
+  boxSizing: "border-box",
 };
 
-const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div style={{ marginBottom: 6 }}>
+const readOnlyStyle: React.CSSProperties = {
+  ...inputStyle,
+  background: "#f1f5f9",
+};
+
+const labelStyle: React.CSSProperties = {
+  display: "block",
+  marginBottom: 7,
+  color: "#475569",
+  fontSize: 13,
+  fontWeight: 600,
+};
+
+const gridStyle: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
+  gap: 16,
+  marginBottom: 20,
+};
+
+const Field: React.FC<{
+  label: string;
+  children: React.ReactNode;
+}> = ({ label, children }) => (
+  <div style={{ marginBottom: 14 }}>
     <label style={labelStyle}>{label}</label>
     {children}
   </div>
 );
 
-// Sirf UI selection ke liye. API mein servId bhejte hain.
-const keyOf = (service: any) => String(service._id || service.servId);
+const keyOf = (service: any) =>
+  String(service._id || service.servId);
 
-const defaultHours = (s: any) =>
-  Number(s.hours ?? s.estimatedHours ?? s.defaultHours ?? s.minHours ?? 1) || 1;
+const defaultHours = (service: any) =>
+  Number(
+    service.hours ??
+    service.estimatedHours ??
+    service.defaultHours ??
+    service.minHours ??
+    1
+  ) || 1;
 
 const minutesBetween = (start: string, end: string) => {
   if (!start || !end) return 0;
+
   const [sh, sm] = start.split(":").map(Number);
   const [eh, em] = end.split(":").map(Number);
+
   return Math.max(eh * 60 + em - (sh * 60 + sm), 0);
 };
 
-const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullName, onClose }) => {
+const emptyAnswers = (): CareNeedsStepAnswers => ({
+  multi: {},
+  single: {},
+  text: {},
+});
+
+const isVisible = (
+  field: CareNeedsFieldDef,
+  answers: CareNeedsStepAnswers
+) => {
+  if (!field.visibleWhen) return true;
+
+  return (
+    answers.single?.[field.visibleWhen.fieldId] ===
+    field.visibleWhen.equals
+  );
+};
+
+const CareNeedsField: React.FC<{
+  field: CareNeedsFieldDef;
+  answers: CareNeedsStepAnswers;
+  onChange: (next: CareNeedsStepAnswers) => void;
+}> = ({ field, answers, onChange }) => {
+  const single = answers.single || {};
+  const multi = answers.multi || {};
+  const text = answers.text || {};
+
+  if (!isVisible(field, answers)) return null;
+
+  const updateSingle = (value: string) => {
+    onChange({
+      ...answers,
+      single: { ...single, [field.id]: value },
+    });
+  };
+
+  const updateText = (value: string) => {
+    onChange({
+      ...answers,
+      text: { ...text, [field.id]: value },
+    });
+  };
+
+  const toggleOption = (option: string) => {
+    const current = multi[field.id] || [];
+    const exclusive = field.exclusiveOptions || ["None"];
+
+    let next: string[];
+
+    if (current.includes(option)) {
+      next = current.filter((item) => item !== option);
+    } else if (exclusive.includes(option)) {
+      next = [option];
+    } else {
+      next = [
+        ...current.filter((item) => !exclusive.includes(item)),
+        option,
+      ];
+    }
+
+    onChange({
+      ...answers,
+      multi: { ...multi, [field.id]: next },
+    });
+  };
+
+  const optionStyle: React.CSSProperties = {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    padding: "8px 10px",
+    border: "1px solid #e2e8f0",
+    borderRadius: 8,
+    fontSize: 13,
+    color: "#334155",
+    cursor: "pointer",
+    background: "#fff",
+  };
+
+  if (
+    field.kind === "sectionHeading" ||
+    field.kind === "sectionBreak"
+  ) {
+    return (
+      <div
+        style={{
+          margin: "18px 0 10px",
+          paddingBottom: 8,
+          borderBottom: "1px solid #e2e8f0",
+          color: "#14344A",
+          fontWeight: 800,
+          fontSize: 14,
+        }}
+      >
+        {field.label}
+      </div>
+    );
+  }
+
+  if (field.kind === "note") {
+    return (
+      <div
+        style={{
+          background: "#eff6ff",
+          border: "1px solid #bfdbfe",
+          padding: 12,
+          borderRadius: 9,
+          color: "#1e40af",
+          fontSize: 13,
+          marginBottom: 12,
+        }}
+      >
+        {field.label}
+      </div>
+    );
+  }
+
+  if (field.kind === "acknowledgement") {
+    return (
+      <label
+        style={{
+          display: "flex",
+          gap: 10,
+          alignItems: "flex-start",
+          padding: 12,
+          border: "1px solid #e2e8f0",
+          borderRadius: 9,
+          marginBottom: 12,
+          fontSize: 13,
+          color: "#334155",
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={single[field.id] === "Yes"}
+          onChange={(e) => updateSingle(e.target.checked ? "Yes" : "")}
+        />
+        {field.label}
+        {field.required && <span style={{ color: "#dc2626" }}>*</span>}
+      </label>
+    );
+  }
+
+  if (field.kind === "checkbox" || field.kind === "dropdownMulti" || field.kind === "pills") {
+    return (
+      <Field label={`${field.label}${field.required ? " *" : ""}`}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns:
+              field.columns === 2 ? "repeat(2,minmax(0,1fr))" : "1fr",
+            gap: 8,
+          }}
+        >
+          {(field.options || []).map((option) => (
+            <label key={option} style={optionStyle}>
+              <input
+                type="checkbox"
+                checked={(multi[field.id] || []).includes(option)}
+                onChange={() => toggleOption(option)}
+              />
+              {option}
+            </label>
+          ))}
+        </div>
+      </Field>
+    );
+  }
+
+  if (
+    field.kind === "radio" ||
+    field.kind === "yesNo" ||
+    field.kind === "yesNoDontKnow"
+  ) {
+    const options =
+      field.options ||
+      (field.kind === "yesNo"
+        ? ["Yes", "No"]
+        : ["Yes", "No", "Don't Know"]);
+
+    return (
+      <Field label={`${field.label}${field.required ? " *" : ""}`}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
+          }}
+        >
+          {options.map((option) => (
+            <label
+              key={option}
+              style={{
+                ...optionStyle,
+                borderColor:
+                  single[field.id] === option ? "#2563eb" : "#e2e8f0",
+                background:
+                  single[field.id] === option ? "#eff6ff" : "#fff",
+              }}
+            >
+              <input
+                type="radio"
+                name={field.id}
+                checked={single[field.id] === option}
+                onChange={() => updateSingle(option)}
+              />
+              {option}
+            </label>
+          ))}
+        </div>
+      </Field>
+    );
+  }
+
+  if (field.kind === "milesSlider") {
+    const min = field.minMiles ?? 1;
+    const max = field.maxMiles ?? 25;
+    const value = Number(
+      single[field.id] ?? field.defaultMiles ?? 20
+    );
+
+    return (
+      <Field label={`${field.label}: ${value} miles`}>
+        <input
+          type="range"
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => updateSingle(e.target.value)}
+          style={{ width: "100%" }}
+        />
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            color: "#64748b",
+            fontSize: 12,
+          }}
+        >
+          <span>{min} miles</span>
+          <span>{max} miles</span>
+        </div>
+      </Field>
+    );
+  }
+
+  if (
+    field.kind === "text" ||
+    field.kind === "address" ||
+    field.kind === "remarks"
+  ) {
+    return (
+      <Field label={`${field.label}${field.required ? " *" : ""}`}>
+        {field.kind === "remarks" ? (
+          <textarea
+            rows={3}
+            value={text[field.id] || ""}
+            placeholder={field.placeholder || field.hint || ""}
+            onChange={(e) => updateText(e.target.value)}
+            style={inputStyle}
+          />
+        ) : (
+          <input
+            type="text"
+            value={text[field.id] || ""}
+            placeholder={field.placeholder || field.hint || ""}
+            onChange={(e) => updateText(e.target.value)}
+            style={inputStyle}
+          />
+        )}
+      </Field>
+    );
+  }
+
+  return null;
+};
+
+const CreateBroadcastModal: React.FC<Props> = ({
+  requester,
+  requesterId,
+  fullName,
+  onClose,
+}) => {
   const address = requester?.address || {};
+
   const [services, setServices] = useState<any[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  // selection key -> hours
+
   const [selected, setSelected] = useState<Record<string, string>>({});
+  const [assessment, setAssessment] =
+    useState<CareNeedsAssessmentAnswers>({});
+
+  const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
+
   const [form, setForm] = useState({
-    scheduledDate: "", startTime: "", endTime: "", timeZone: "",
-    tasks: "", radius: "25", specialInstructions: "",
+    scheduledDate: "",
+    startTime: "",
+    endTime: "",
+    timeZone: "",
+    tasks: "",
+    radius: "25",
+    specialInstructions: "",
   });
 
   const duration = minutesBetween(form.startTime, form.endTime);
@@ -61,32 +394,71 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
   useEffect(() => {
     const load = async () => {
       try {
-        const response: any = await serviceApi.getServiceCatalog({ isActive: true });
+        const response: any = await serviceApi.getServiceCatalog({
+          isActive: true,
+        });
+
         const categories = (response?.data ?? response)?.categories || [];
+
         const list = categories.flatMap((category: any) =>
           (category?.services || [])
-            .filter((s: any) => s.isActive !== false)
-            .map((s: any) => ({
-              ...s,
+            .filter((service: any) => service.isActive !== false)
+            .map((service: any) => ({
+              ...service,
               categoryId: category.categoryId || category._id || "",
               categoryName: category.categoryName || "",
             }))
         );
+
         setServices(list);
-        if (!list.length) toast.error("No active services found in Service Catalog.");
+
+        if (!list.length) {
+          toast.error("No active services found in Service Catalog.");
+        }
       } catch (error: any) {
         toast.error(error?.message || "Unable to load services.");
       } finally {
         setLoadingServices(false);
       }
     };
+
     load();
   }, []);
 
-  const findService = (key: string) => services.find((s) => keyOf(s) === key);
+  const findService = (key: string) =>
+    services.find((service) => keyOf(service) === key);
+
+  // Mobile format: parentServiceId::subServiceId
+  const assessmentSteps = useMemo(() => {
+    return Object.keys(selected).map((key) => {
+      const service = findService(key);
+
+      const parentId = String(service?.categoryId || "");
+      const subId = String(service?._id || service?.servId || "");
+      const stepKey = `${parentId}::${subId}`;
+
+      const template: CareNeedsTemplate = {
+        ...findCareNeedsTemplate(
+          String(service?.name || ""),
+          String(service?.servId || "")
+        ),
+        parentTitle: service?.categoryName || "Care Needs",
+        serviceTitle: service?.name || "Additional details",
+      };
+
+      return {
+        key,
+        stepKey,
+        service,
+        template,
+      };
+    });
+  }, [selected, services]);
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
   ) => {
     const { name, value } = e.target;
     setForm((previous) => ({ ...previous, [name]: value }));
@@ -96,33 +468,121 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
     const key = keyOf(service);
     const next = { ...selected };
     const adding = !(key in next);
-    if (adding) next[key] = String(defaultHours(service));
-    else delete next[key];
+
+    if (adding) {
+      next[key] = String(defaultHours(service));
+    } else {
+      delete next[key];
+
+      const parentId = String(service.categoryId || "");
+      const subId = String(service._id || service.servId || "");
+      const stepKey = `${parentId}::${subId}`;
+
+      setAssessment((previous) => {
+        const copy = { ...previous };
+        delete copy[stepKey];
+        return copy;
+      });
+
+      setExpandedSteps((previous) => {
+        const copy = { ...previous };
+        delete copy[stepKey];
+        return copy;
+      });
+    }
+
     setSelected(next);
 
-    // Manually typed tasks are kept
+    // Existing manually entered tasks are preserved.
     setForm((previous) => {
-      const lines = previous.tasks.split("\n").filter((l) => l.trim() && l.trim() !== service.name);
+      const lines = previous.tasks
+        .split("\n")
+        .filter((line) => line.trim() && line.trim() !== service.name);
+
       if (adding) lines.push(service.name);
+
       return { ...previous, tasks: lines.join("\n") };
     });
   };
 
+  const updateStepAnswers = (
+    stepKey: string,
+    next: CareNeedsStepAnswers
+  ) => {
+    setAssessment((previous) => ({
+      ...previous,
+      [stepKey]: next,
+    }));
+  };
+
+  const validateAssessment = () => {
+    for (const step of assessmentSteps) {
+      const answers = assessment[step.stepKey] || emptyAnswers();
+
+      for (const field of step.template.fields) {
+        if (!field.required || !isVisible(field, answers)) continue;
+
+        const singleValue = answers.single?.[field.id];
+        const textValue = answers.text?.[field.id];
+        const multiValue = answers.multi?.[field.id] || [];
+
+        const hasValue =
+          (typeof singleValue === "string" && singleValue.trim() !== "") ||
+          (typeof textValue === "string" && textValue.trim() !== "") ||
+          multiValue.length > 0;
+
+        if (!hasValue) {
+          return `${step.service?.name}: Please complete "${field.label}".`;
+        }
+      }
+
+      // Match mobile flow: each selected service step needs at least one answer.
+      const hasAnyAnswer =
+        Object.values(answers.multi || {}).some((values) => values.length > 0) ||
+        Object.values(answers.single || {}).some((value) => String(value).trim() !== "") ||
+        Object.values(answers.text || {}).some((value) => String(value).trim() !== "");
+
+      if (!hasAnyAnswer) {
+        return `Please answer at least one question for ${step.service?.name}.`;
+      }
+    }
+
+    return "";
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+
     if (submitting) return;
 
     const serviceKeys = Object.keys(selected);
-    if (!serviceKeys.length) return void toast.error("Please select at least one service.");
+
+    if (!serviceKeys.length) {
+      return void toast.error("Please select at least one service.");
+    }
+
     if (serviceKeys.some((key) => !(Number(selected[key]) > 0))) {
       return void toast.error("Please enter valid hours for each service.");
     }
+
     if (serviceKeys.some((key) => !findService(key)?.servId)) {
-      return void toast.error("Selected service ka servId catalog mein missing hai.");
+      return void toast.error(
+        "Selected service ka servId catalog mein missing hai."
+      );
     }
-    if (duration <= 0) return void toast.error("End time must be later than start time.");
+
+    if (duration <= 0) {
+      return void toast.error("End time must be later than start time.");
+    }
+
+    const assessmentError = validateAssessment();
+
+    if (assessmentError) {
+      return void toast.error(assessmentError);
+    }
 
     const coords = requester?.location?.coordinates;
+
     if (
       !Array.isArray(coords) ||
       coords.length !== 2 ||
@@ -133,21 +593,40 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
 
     try {
       setSubmitting(true);
+
+      // Only include selected service steps in the payload.
+      const careNeedsAssessment: CareNeedsAssessmentAnswers = {};
+
+      assessmentSteps.forEach((step) => {
+        const answers = assessment[step.stepKey];
+
+        if (answers) {
+          careNeedsAssessment[step.stepKey] = answers;
+        }
+      });
+
       const response: any = await createAdminBroadcast({
         requesterId,
         serviceId: findService(serviceKeys[0])?.categoryId,
+
         pricingLines: serviceKeys.map((key) => {
           const service = findService(key);
+
           return {
-            serviceId: String(service.servId), // pricing servId se save hoti hai
+            serviceId: String(service.servId),
             categoryId: service.categoryId,
             hours: Number(selected[key]),
           };
         }),
+
         scheduledDate: form.scheduledDate,
-        scheduledTime: { start: form.startTime, end: form.endTime },
+        scheduledTime: {
+          start: form.startTime,
+          end: form.endTime,
+        },
         schedulingTimeZone: form.timeZone,
         duration,
+
         location: {
           address: address.street || "",
           city: address.city || "",
@@ -156,24 +635,38 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
           country: address.country || "USA",
           coordinates: [Number(coords[0]), Number(coords[1])],
         },
-        tasks: form.tasks.split("\n").map((t) => t.trim()).filter(Boolean),
+
+        tasks: form.tasks
+          .split("\n")
+          .map((task) => task.trim())
+          .filter(Boolean),
+
         specialInstructions: form.specialInstructions.trim(),
         radius: Number(form.radius) || 25,
-      });
+
+        careNeedsAssessment,
+      } as any);
 
       if (response?.success === false) {
         throw new Error(response?.message || "Broadcast creation failed.");
       }
 
       const count = response?.data?.notifiedCount;
+
       toast.success(
-        count ? `Broadcast sent to ${count} caregiver(s).` : response?.message || "Broadcast created."
+        count
+          ? `Broadcast sent to ${count} caregiver(s).`
+          : response?.message || "Broadcast created."
       );
+
       onClose();
     } catch (error: any) {
       console.error("Create broadcast error:", error);
+
       toast.error(
-        error?.response?.data?.message || error?.message || "Unable to create broadcast."
+        error?.response?.data?.message ||
+        error?.message ||
+        "Unable to create broadcast."
       );
     } finally {
       setSubmitting(false);
@@ -188,8 +681,14 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
     <div
       onClick={close}
       style={{
-        position: "fixed", inset: 0, zIndex: 10001, background: "rgba(15,23,42,0.65)",
-        display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
+        position: "fixed",
+        inset: 0,
+        zIndex: 10001,
+        background: "rgba(15,23,42,0.65)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 20,
       }}
     >
       <div
@@ -197,19 +696,44 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: "100%", maxWidth: 850, maxHeight: "90vh", overflowY: "auto",
-          background: "#fff", borderRadius: 20, padding: 25,
+          width: "100%",
+          maxWidth: 900,
+          maxHeight: "90vh",
+          overflowY: "auto",
+          background: "#fff",
+          borderRadius: 20,
+          padding: 25,
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            marginBottom: 20,
+          }}
+        >
           <div>
-            <h3 style={{ color: "#14344A", margin: 0, fontWeight: 800 }}>Create Broadcast</h3>
+            <h3 style={{ color: "#14344A", margin: 0, fontWeight: 800 }}>
+              Create Broadcast
+            </h3>
             <p style={{ color: "#64748b", fontSize: 13, margin: "5px 0 0" }}>
               For {fullName || "this requester"}
             </p>
           </div>
-          <button type="button" onClick={close} disabled={submitting} aria-label="Close"
-            style={{ border: "none", background: "#f1f5f9", borderRadius: 9, width: 38, height: 38 }}>
+
+          <button
+            type="button"
+            onClick={close}
+            disabled={submitting}
+            aria-label="Close"
+            style={{
+              border: "none",
+              background: "#f1f5f9",
+              borderRadius: 9,
+              width: 38,
+              height: 38,
+            }}
+          >
             <X size={19} />
           </button>
         </div>
@@ -222,15 +746,33 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
                   ? "Loading services..."
                   : `${Object.keys(selected).length} service(s) selected`}
               </summary>
-              <div style={{ maxHeight: 220, overflowY: "auto", padding: 8 }}>
+
+              <div
+                style={{
+                  maxHeight: 220,
+                  overflowY: "auto",
+                  padding: 8,
+                }}
+              >
                 {services.map((service) => (
-                  <label key={keyOf(service)} style={{ display: "flex", gap: 9, padding: 8 }}>
+                  <label
+                    key={keyOf(service)}
+                    style={{
+                      display: "flex",
+                      gap: 9,
+                      padding: 8,
+                      color: "#334155",
+                      cursor: "pointer",
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={keyOf(service) in selected}
                       onChange={() => toggleService(service)}
                     />
-                    {service.categoryName ? `${service.categoryName} - ` : ""}
+                    {service.categoryName
+                      ? `${service.categoryName} - `
+                      : ""}
                     {service.name}
                   </label>
                 ))}
@@ -238,38 +780,221 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
             </details>
 
             {Object.entries(selected).map(([key, hours]) => (
-              <div key={key} style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
-                <span style={{ flex: 1, color: "#14344A" }}>{findService(key)?.name}</span>
+              <div
+                key={key}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  marginTop: 8,
+                }}
+              >
+                <span style={{ flex: 1, color: "#14344A" }}>
+                  {findService(key)?.name}
+                </span>
+
                 <input
-                  type="number" min="0.5" step="0.5" value={hours}
-                  onChange={(e) => setSelected({ ...selected, [key]: e.target.value })}
+                  type="number"
+                  min="0.5"
+                  step="0.5"
+                  value={hours}
+                  onChange={(e) =>
+                    setSelected({
+                      ...selected,
+                      [key]: e.target.value,
+                    })
+                  }
                   style={{ ...inputStyle, width: 100 }}
                 />
+
                 <span>hrs</span>
               </div>
             ))}
           </Field>
 
+          {/* Care Needs Questionnaire */}
+          {assessmentSteps.length > 0 && (
+            <div
+              style={{
+                margin: "22px 0",
+                padding: 16,
+                border: "1px solid #dbe4ec",
+                borderRadius: 14,
+                background: "#f8fafc",
+              }}
+            >
+              <h4 style={{ margin: "0 0 5px", color: "#14344A" }}>
+                Care Needs Questionnaire
+              </h4>
+
+              <p
+                style={{
+                  color: "#64748b",
+                  fontSize: 12,
+                  margin: "0 0 14px",
+                }}
+              >
+                Selected services ke according care details fill karein.
+              </p>
+
+              {assessmentSteps.map((step) => {
+                const answers =
+                  assessment[step.stepKey] || emptyAnswers();
+
+                const expanded = !!expandedSteps[step.stepKey];
+
+                return (
+                  <div
+                    key={step.stepKey}
+                    style={{
+                      marginBottom: 12,
+                      border: "1px solid #e2e8f0",
+                      borderRadius: 11,
+                      overflow: "hidden",
+                      background: "#fff",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedSteps((previous) => ({
+                          ...previous,
+                          [step.stepKey]: !previous[step.stepKey],
+                        }))
+                      }
+                      style={{
+                        width: "100%",
+                        border: "none",
+                        background: "#fff",
+                        padding: 14,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        cursor: "pointer",
+                        textAlign: "left",
+                      }}
+                    >
+                      <span>
+                        <strong style={{ color: "#14344A" }}>
+                          {step.template.serviceTitle}
+                        </strong>
+                        <small
+                          style={{
+                            display: "block",
+                            color: "#64748b",
+                            marginTop: 3,
+                          }}
+                        >
+                          {step.template.parentTitle}
+                        </small>
+                      </span>
+
+                      {expanded ? (
+                        <ChevronUp size={18} />
+                      ) : (
+                        <ChevronDown size={18} />
+                      )}
+                    </button>
+
+                    {expanded && (
+                      <div
+                        style={{
+                          padding: 15,
+                          borderTop: "1px solid #e2e8f0",
+                        }}
+                      >
+                        {step.template.intro && (
+                          <p style={{ color: "#64748b", fontSize: 13 }}>
+                            {step.template.intro}
+                          </p>
+                        )}
+
+                        {step.template.serviceNote && (
+                          <p
+                            style={{
+                              background: "#fff7ed",
+                              color: "#9a3412",
+                              padding: 10,
+                              borderRadius: 8,
+                              fontSize: 13,
+                            }}
+                          >
+                            {step.template.serviceNote}
+                          </p>
+                        )}
+
+                        {step.template.fields.map((field) => (
+                          <CareNeedsField
+                            key={field.id}
+                            field={field}
+                            answers={answers}
+                            onChange={(next) =>
+                              updateStepAnswers(step.stepKey, next)
+                            }
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           <div style={gridStyle}>
             <Field label="Time Zone *">
-              <select name="timeZone" value={form.timeZone} onChange={handleChange} required style={inputStyle}>
+              <select
+                name="timeZone"
+                value={form.timeZone}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              >
                 <option value="">Select time zone</option>
-                {US_TIME_ZONES.map((z) => (
-                  <option key={z.value} value={z.value}>{z.label}</option>
+                {US_TIME_ZONES.map((zone) => (
+                  <option key={zone.value} value={zone.value}>
+                    {zone.label}
+                  </option>
                 ))}
               </select>
             </Field>
+
             <Field label="Scheduled Date *">
-              <input type="date" name="scheduledDate" value={form.scheduledDate} onChange={handleChange}
-                min={new Date().toLocaleDateString("en-CA", { timeZone: form.timeZone || undefined })}
-                required style={inputStyle} />
+              <input
+                type="date"
+                name="scheduledDate"
+                value={form.scheduledDate}
+                onChange={handleChange}
+                min={new Date().toLocaleDateString("en-CA", {
+                  timeZone: form.timeZone || undefined,
+                })}
+                required
+                style={inputStyle}
+              />
             </Field>
+
             <Field label="Start Time *">
-              <input type="time" name="startTime" value={form.startTime} onChange={handleChange} required style={inputStyle} />
+              <input
+                type="time"
+                name="startTime"
+                value={form.startTime}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
             </Field>
+
             <Field label="End Time *">
-              <input type="time" name="endTime" value={form.endTime} onChange={handleChange} required style={inputStyle} />
+              <input
+                type="time"
+                name="endTime"
+                value={form.endTime}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
             </Field>
+
             <Field label="Duration (Minutes)">
               <input value={duration} readOnly style={readOnlyStyle} />
             </Field>
@@ -279,35 +1004,82 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
             <input
               readOnly
               style={readOnlyStyle}
-              value={[address.street, address.city, address.state, address.zipCode, address.country]
+              value={[
+                address.street,
+                address.city,
+                address.state,
+                address.zipCode,
+                address.country,
+              ]
                 .filter(Boolean)
                 .join(", ")}
             />
           </Field>
 
           <Field label="Tasks (one per line)">
-            <textarea name="tasks" rows={3} value={form.tasks} onChange={handleChange} style={inputStyle} />
+            <textarea
+              name="tasks"
+              rows={3}
+              value={form.tasks}
+              onChange={handleChange}
+              style={inputStyle}
+            />
           </Field>
 
           <Field label="Broadcast Radius (Miles)">
-            <input type="number" name="radius" min="1" value={form.radius} onChange={handleChange} style={inputStyle} />
+            <input
+              type="number"
+              name="radius"
+              min="1"
+              value={form.radius}
+              onChange={handleChange}
+              style={inputStyle}
+            />
             <small style={{ color: "#94a3b8" }}>
               Caregiver reach state miles aur unke work area se tay hoti hai.
             </small>
           </Field>
 
           <Field label="Special Instructions">
-            <textarea name="specialInstructions" rows={4} maxLength={500}
-              value={form.specialInstructions} onChange={handleChange} style={inputStyle} />
+            <textarea
+              name="specialInstructions"
+              rows={4}
+              maxLength={500}
+              value={form.specialInstructions}
+              onChange={handleChange}
+              style={inputStyle}
+            />
           </Field>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 16 }}>
-            <button type="button" onClick={close} disabled={submitting}
-              style={{ ...inputStyle, width: "auto", cursor: "pointer" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: 12,
+              marginTop: 16,
+            }}
+          >
+            <button
+              type="button"
+              onClick={close}
+              disabled={submitting}
+              style={{ ...inputStyle, width: "auto", cursor: "pointer" }}
+            >
               Cancel
             </button>
-            <button type="submit" disabled={submitting || loadingServices}
-              style={{ ...inputStyle, width: "auto", background: "#14344A", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+
+            <button
+              type="submit"
+              disabled={submitting || loadingServices}
+              style={{
+                ...inputStyle,
+                width: "auto",
+                background: "#14344A",
+                color: "#fff",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
               {submitting ? "Creating..." : "Create Broadcast"}
             </button>
           </div>

@@ -1135,7 +1135,7 @@ const AdminUsers: React.FC = () => {
           style={getTabStyle("provider")}
           onClick={() => loadProviders(providerPage)}
         >
-          Care givers
+          Care Givers
         </button>
 
         {/* PROVIDER STATUS */}
@@ -1154,7 +1154,7 @@ const AdminUsers: React.FC = () => {
           }}
           onClick={() => navigate("/provider-status")}
         >
-          Care giver Status
+          Care Givers Status
         </button>
         <button
           style={getTabStyle("deactive")}
