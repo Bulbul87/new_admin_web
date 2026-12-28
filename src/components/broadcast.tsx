@@ -4,8 +4,11 @@ import { X, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
 import {
   createAdminBroadcast,
+  createAdminDirectRequest,
   US_TIME_ZONES,
 } from "../service/adminbroadcastservice";
+// TODO: apni admin service file ka sahi naam lagao
+import { getAllProviders } from "../service/admin.service";
 import { serviceApi } from "../service/service_catlog";
 import { findCareNeedsTemplate } from "../service/careNeedsQuestionCatalog";
 import type {
@@ -23,83 +26,44 @@ interface Props {
 }
 
 const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "11px 13px",
-  border: "1px solid #dbe4ec",
-  borderRadius: 10,
-  color: "#14344A",
-  background: "#fff",
-  fontSize: 14,
-  boxSizing: "border-box",
+  width: "100%", padding: "11px 13px", border: "1px solid #dbe4ec", borderRadius: 10,
+  color: "#14344A", background: "#fff", fontSize: 14, boxSizing: "border-box",
 };
-
-const readOnlyStyle: React.CSSProperties = {
-  ...inputStyle,
-  background: "#f1f5f9",
-};
-
+const readOnlyStyle: React.CSSProperties = { ...inputStyle, background: "#f1f5f9" };
 const labelStyle: React.CSSProperties = {
-  display: "block",
-  marginBottom: 7,
-  color: "#475569",
-  fontSize: 13,
-  fontWeight: 600,
+  display: "block", marginBottom: 7, color: "#475569", fontSize: 13, fontWeight: 600,
 };
-
 const gridStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
-  gap: 16,
-  marginBottom: 20,
+  display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
+  gap: 16, marginBottom: 20,
 };
 
-const Field: React.FC<{
-  label: string;
-  children: React.ReactNode;
-}> = ({ label, children }) => (
+const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div style={{ marginBottom: 14 }}>
     <label style={labelStyle}>{label}</label>
     {children}
   </div>
 );
 
-const keyOf = (service: any) =>
-  String(service._id || service.servId);
+const keyOf = (service: any) => String(service._id || service.servId);
 
 const defaultHours = (service: any) =>
   Number(
-    service.hours ??
-    service.estimatedHours ??
-    service.defaultHours ??
-    service.minHours ??
-    1
+    service.hours ?? service.estimatedHours ?? service.defaultHours ?? service.minHours ?? 1
   ) || 1;
 
 const minutesBetween = (start: string, end: string) => {
   if (!start || !end) return 0;
-
   const [sh, sm] = start.split(":").map(Number);
   const [eh, em] = end.split(":").map(Number);
-
   return Math.max(eh * 60 + em - (sh * 60 + sm), 0);
 };
 
-const emptyAnswers = (): CareNeedsStepAnswers => ({
-  multi: {},
-  single: {},
-  text: {},
-});
+const emptyAnswers = (): CareNeedsStepAnswers => ({ multi: {}, single: {}, text: {} });
 
-const isVisible = (
-  field: CareNeedsFieldDef,
-  answers: CareNeedsStepAnswers
-) => {
+const isVisible = (field: CareNeedsFieldDef, answers: CareNeedsStepAnswers) => {
   if (!field.visibleWhen) return true;
-
-  return (
-    answers.single?.[field.visibleWhen.fieldId] ===
-    field.visibleWhen.equals
-  );
+  return answers.single?.[field.visibleWhen.fieldId] === field.visibleWhen.equals;
 };
 
 const CareNeedsField: React.FC<{
@@ -113,24 +77,15 @@ const CareNeedsField: React.FC<{
 
   if (!isVisible(field, answers)) return null;
 
-  const updateSingle = (value: string) => {
-    onChange({
-      ...answers,
-      single: { ...single, [field.id]: value },
-    });
-  };
+  const updateSingle = (value: string) =>
+    onChange({ ...answers, single: { ...single, [field.id]: value } });
 
-  const updateText = (value: string) => {
-    onChange({
-      ...answers,
-      text: { ...text, [field.id]: value },
-    });
-  };
+  const updateText = (value: string) =>
+    onChange({ ...answers, text: { ...text, [field.id]: value } });
 
   const toggleOption = (option: string) => {
     const current = multi[field.id] || [];
     const exclusive = field.exclusiveOptions || ["None"];
-
     let next: string[];
 
     if (current.includes(option)) {
@@ -138,46 +93,21 @@ const CareNeedsField: React.FC<{
     } else if (exclusive.includes(option)) {
       next = [option];
     } else {
-      next = [
-        ...current.filter((item) => !exclusive.includes(item)),
-        option,
-      ];
+      next = [...current.filter((item) => !exclusive.includes(item)), option];
     }
 
-    onChange({
-      ...answers,
-      multi: { ...multi, [field.id]: next },
-    });
+    onChange({ ...answers, multi: { ...multi, [field.id]: next } });
   };
 
   const optionStyle: React.CSSProperties = {
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-    padding: "8px 10px",
-    border: "1px solid #e2e8f0",
-    borderRadius: 8,
-    fontSize: 13,
-    color: "#334155",
-    cursor: "pointer",
-    background: "#fff",
+    display: "flex", alignItems: "center", gap: 8, padding: "8px 10px",
+    border: "1px solid #e2e8f0", borderRadius: 8, fontSize: 13,
+    color: "#334155", cursor: "pointer", background: "#fff",
   };
 
-  if (
-    field.kind === "sectionHeading" ||
-    field.kind === "sectionBreak"
-  ) {
+  if (field.kind === "sectionHeading" || field.kind === "sectionBreak") {
     return (
-      <div
-        style={{
-          margin: "18px 0 10px",
-          paddingBottom: 8,
-          borderBottom: "1px solid #e2e8f0",
-          color: "#14344A",
-          fontWeight: 800,
-          fontSize: 14,
-        }}
-      >
+      <div style={{ margin: "18px 0 10px", paddingBottom: 8, borderBottom: "1px solid #e2e8f0", color: "#14344A", fontWeight: 800, fontSize: 14 }}>
         {field.label}
       </div>
     );
@@ -185,17 +115,7 @@ const CareNeedsField: React.FC<{
 
   if (field.kind === "note") {
     return (
-      <div
-        style={{
-          background: "#eff6ff",
-          border: "1px solid #bfdbfe",
-          padding: 12,
-          borderRadius: 9,
-          color: "#1e40af",
-          fontSize: 13,
-          marginBottom: 12,
-        }}
-      >
+      <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", padding: 12, borderRadius: 9, color: "#1e40af", fontSize: 13, marginBottom: 12 }}>
         {field.label}
       </div>
     );
@@ -203,19 +123,7 @@ const CareNeedsField: React.FC<{
 
   if (field.kind === "acknowledgement") {
     return (
-      <label
-        style={{
-          display: "flex",
-          gap: 10,
-          alignItems: "flex-start",
-          padding: 12,
-          border: "1px solid #e2e8f0",
-          borderRadius: 9,
-          marginBottom: 12,
-          fontSize: 13,
-          color: "#334155",
-        }}
-      >
+      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: 12, border: "1px solid #e2e8f0", borderRadius: 9, marginBottom: 12, fontSize: 13, color: "#334155" }}>
         <input
           type="checkbox"
           checked={single[field.id] === "Yes"}
@@ -230,14 +138,7 @@ const CareNeedsField: React.FC<{
   if (field.kind === "checkbox" || field.kind === "dropdownMulti" || field.kind === "pills") {
     return (
       <Field label={`${field.label}${field.required ? " *" : ""}`}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns:
-              field.columns === 2 ? "repeat(2,minmax(0,1fr))" : "1fr",
-            gap: 8,
-          }}
-        >
+        <div style={{ display: "grid", gridTemplateColumns: field.columns === 2 ? "repeat(2,minmax(0,1fr))" : "1fr", gap: 8 }}>
           {(field.options || []).map((option) => (
             <label key={option} style={optionStyle}>
               <input
@@ -253,35 +154,20 @@ const CareNeedsField: React.FC<{
     );
   }
 
-  if (
-    field.kind === "radio" ||
-    field.kind === "yesNo" ||
-    field.kind === "yesNoDontKnow"
-  ) {
+  if (field.kind === "radio" || field.kind === "yesNo" || field.kind === "yesNoDontKnow") {
     const options =
-      field.options ||
-      (field.kind === "yesNo"
-        ? ["Yes", "No"]
-        : ["Yes", "No", "Don't Know"]);
+      field.options || (field.kind === "yesNo" ? ["Yes", "No"] : ["Yes", "No", "Don't Know"]);
 
     return (
       <Field label={`${field.label}${field.required ? " *" : ""}`}>
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 8,
-          }}
-        >
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {options.map((option) => (
             <label
               key={option}
               style={{
                 ...optionStyle,
-                borderColor:
-                  single[field.id] === option ? "#2563eb" : "#e2e8f0",
-                background:
-                  single[field.id] === option ? "#eff6ff" : "#fff",
+                borderColor: single[field.id] === option ? "#2563eb" : "#e2e8f0",
+                background: single[field.id] === option ? "#eff6ff" : "#fff",
               }}
             >
               <input
@@ -301,9 +187,7 @@ const CareNeedsField: React.FC<{
   if (field.kind === "milesSlider") {
     const min = field.minMiles ?? 1;
     const max = field.maxMiles ?? 25;
-    const value = Number(
-      single[field.id] ?? field.defaultMiles ?? 20
-    );
+    const value = Number(single[field.id] ?? field.defaultMiles ?? 20);
 
     return (
       <Field label={`${field.label}: ${value} miles`}>
@@ -315,14 +199,7 @@ const CareNeedsField: React.FC<{
           onChange={(e) => updateSingle(e.target.value)}
           style={{ width: "100%" }}
         />
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            color: "#64748b",
-            fontSize: 12,
-          }}
-        >
+        <div style={{ display: "flex", justifyContent: "space-between", color: "#64748b", fontSize: 12 }}>
           <span>{min} miles</span>
           <span>{max} miles</span>
         </div>
@@ -330,11 +207,7 @@ const CareNeedsField: React.FC<{
     );
   }
 
-  if (
-    field.kind === "text" ||
-    field.kind === "address" ||
-    field.kind === "remarks"
-  ) {
+  if (field.kind === "text" || field.kind === "address" || field.kind === "remarks") {
     return (
       <Field label={`${field.label}${field.required ? " *" : ""}`}>
         {field.kind === "remarks" ? (
@@ -361,23 +234,21 @@ const CareNeedsField: React.FC<{
   return null;
 };
 
-const CreateBroadcastModal: React.FC<Props> = ({
-  requester,
-  requesterId,
-  fullName,
-  onClose,
-}) => {
+const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullName, onClose }) => {
   const address = requester?.address || {};
 
   const [services, setServices] = useState<any[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-
   const [selected, setSelected] = useState<Record<string, string>>({});
-  const [assessment, setAssessment] =
-    useState<CareNeedsAssessmentAnswers>({});
-
+  const [assessment, setAssessment] = useState<CareNeedsAssessmentAnswers>({});
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
+
+  // Direct request
+  const [mode, setMode] = useState<"broadcast" | "direct">("broadcast");
+  const [caregivers, setCaregivers] = useState<any[]>([]);
+  const [providerId, setProviderId] = useState("");
+  const isDirect = mode === "direct";
 
   const [form, setForm] = useState({
     scheduledDate: "",
@@ -394,10 +265,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
   useEffect(() => {
     const load = async () => {
       try {
-        const response: any = await serviceApi.getServiceCatalog({
-          isActive: true,
-        });
-
+        const response: any = await serviceApi.getServiceCatalog({ isActive: true });
         const categories = (response?.data ?? response)?.categories || [];
 
         const list = categories.flatMap((category: any) =>
@@ -425,40 +293,50 @@ const CreateBroadcastModal: React.FC<Props> = ({
     load();
   }, []);
 
-  const findService = (key: string) =>
-    services.find((service) => keyOf(service) === key);
+  useEffect(() => {
+    if (!isDirect) return;
+
+    const loadCaregivers = async () => {
+      try {
+        const first = await getAllProviders(1, 100);
+        let list = first.users;
+
+        // Baaki pages bhi lao, taaki dropdown me sab caregivers aayein
+        for (let page = 2; page <= (first.pagination?.totalPages || 1); page++) {
+          list = list.concat((await getAllProviders(page, 100)).users);
+        }
+
+        setCaregivers(list.filter((user) => user.isActive !== false));
+      } catch (error: any) {
+        toast.error(error?.message || "Unable to load caregivers.");
+      }
+    };
+
+    loadCaregivers();
+  }, [isDirect]);
+
+  const findService = (key: string) => services.find((service) => keyOf(service) === key);
 
   // Mobile format: parentServiceId::subServiceId
   const assessmentSteps = useMemo(() => {
     return Object.keys(selected).map((key) => {
       const service = findService(key);
-
       const parentId = String(service?.categoryId || "");
       const subId = String(service?._id || service?.servId || "");
       const stepKey = `${parentId}::${subId}`;
 
       const template: CareNeedsTemplate = {
-        ...findCareNeedsTemplate(
-          String(service?.name || ""),
-          String(service?.servId || "")
-        ),
+        ...findCareNeedsTemplate(String(service?.name || ""), String(service?.servId || "")),
         parentTitle: service?.categoryName || "Care Needs",
         serviceTitle: service?.name || "Additional details",
       };
 
-      return {
-        key,
-        stepKey,
-        service,
-        template,
-      };
+      return { key, stepKey, service, template };
     });
   }, [selected, services]);
 
   const handleChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target;
     setForm((previous) => ({ ...previous, [name]: value }));
@@ -505,14 +383,8 @@ const CreateBroadcastModal: React.FC<Props> = ({
     });
   };
 
-  const updateStepAnswers = (
-    stepKey: string,
-    next: CareNeedsStepAnswers
-  ) => {
-    setAssessment((previous) => ({
-      ...previous,
-      [stepKey]: next,
-    }));
+  const updateStepAnswers = (stepKey: string, next: CareNeedsStepAnswers) => {
+    setAssessment((previous) => ({ ...previous, [stepKey]: next }));
   };
 
   const validateAssessment = () => {
@@ -552,10 +424,13 @@ const CreateBroadcastModal: React.FC<Props> = ({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-
     if (submitting) return;
 
     const serviceKeys = Object.keys(selected);
+
+    if (isDirect && !providerId) {
+      return void toast.error("Please select a caregiver.");
+    }
 
     if (!serviceKeys.length) {
       return void toast.error("Please select at least one service.");
@@ -566,9 +441,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
     }
 
     if (serviceKeys.some((key) => !findService(key)?.servId)) {
-      return void toast.error(
-        "selected service is missing a servId in the service catalog."
-      );
+      return void toast.error("selected service is missing a servId in the service catalog.");
     }
 
     if (duration <= 0) {
@@ -576,7 +449,6 @@ const CreateBroadcastModal: React.FC<Props> = ({
     }
 
     const assessmentError = validateAssessment();
-
     if (assessmentError) {
       return void toast.error(assessmentError);
     }
@@ -599,74 +471,77 @@ const CreateBroadcastModal: React.FC<Props> = ({
 
       assessmentSteps.forEach((step) => {
         const answers = assessment[step.stepKey];
-
-        if (answers) {
-          careNeedsAssessment[step.stepKey] = answers;
-        }
+        if (answers) careNeedsAssessment[step.stepKey] = answers;
       });
 
-      const response: any = await createAdminBroadcast({
+      const coordinates: [number, number] = [Number(coords[0]), Number(coords[1])];
+      const place = {
+        city: address.city || "",
+        state: address.state || "",
+        zipCode: address.zipCode || "",
+        country: address.country || "USA",
+      };
+
+      // Broadcast aur direct dono me common fields
+      const common: any = {
         requesterId,
         serviceId: findService(serviceKeys[0])?.categoryId,
-
         pricingLines: serviceKeys.map((key) => {
           const service = findService(key);
-
           return {
             serviceId: String(service.servId),
             categoryId: service.categoryId,
             hours: Number(selected[key]),
           };
         }),
-
         scheduledDate: form.scheduledDate,
-        scheduledTime: {
-          start: form.startTime,
-          end: form.endTime,
-        },
+        scheduledTime: { start: form.startTime, end: form.endTime },
         schedulingTimeZone: form.timeZone,
         duration,
-
-        location: {
-          address: address.street || "",
-          city: address.city || "",
-          state: address.state || "",
-          zipCode: address.zipCode || "",
-          country: address.country || "USA",
-          coordinates: [Number(coords[0]), Number(coords[1])],
-        },
-
         tasks: form.tasks
           .split("\n")
           .map((task) => task.trim())
           .filter(Boolean),
-
         specialInstructions: form.specialInstructions.trim(),
-        radius: Number(form.radius) || 25,
-
         careNeedsAssessment,
-      } as any);
+      };
+
+      const response: any = isDirect
+        ? await createAdminDirectRequest({
+            ...common,
+            providerId,
+            // Direct API ko nested address chahiye
+            location: {
+              address: { street: address.street || "", ...place },
+              coordinates,
+            },
+          })
+        : await createAdminBroadcast({
+            ...common,
+            location: { address: address.street || "", ...place, coordinates },
+            radius: Number(form.radius) || 25,
+          });
 
       if (response?.success === false) {
-        throw new Error(response?.message || "Broadcast creation failed.");
+        throw new Error(response?.message || "Request creation failed.");
       }
 
       const count = response?.data?.notifiedCount;
 
       toast.success(
-        count
-          ? `Broadcast sent to ${count} caregiver(s).`
-          : response?.message || "Broadcast created."
+        isDirect
+          ? "Direct request sent to caregiver."
+          : count
+            ? `Broadcast sent to ${count} caregiver(s).`
+            : response?.message || "Broadcast created."
       );
 
       onClose();
     } catch (error: any) {
-      console.error("Create broadcast error:", error);
+      console.error("Create request error:", error);
 
       toast.error(
-        error?.response?.data?.message ||
-        error?.message ||
-        "Unable to create broadcast."
+        error?.response?.data?.message || error?.message || "Unable to create request."
       );
     } finally {
       setSubmitting(false);
@@ -680,41 +555,18 @@ const CreateBroadcastModal: React.FC<Props> = ({
   return (
     <div
       onClick={close}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 10001,
-        background: "rgba(15,23,42,0.65)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 20,
-      }}
+      style={{ position: "fixed", inset: 0, zIndex: 10001, background: "rgba(15,23,42,0.65)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
     >
       <div
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "100%",
-          maxWidth: 900,
-          maxHeight: "90vh",
-          overflowY: "auto",
-          background: "#fff",
-          borderRadius: 20,
-          padding: 25,
-        }}
+        style={{ width: "100%", maxWidth: 900, maxHeight: "90vh", overflowY: "auto", background: "#fff", borderRadius: 20, padding: 25 }}
       >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            marginBottom: 20,
-          }}
-        >
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
           <div>
             <h3 style={{ color: "#14344A", margin: 0, fontWeight: 800 }}>
-              Create Broadcast
+              {isDirect ? "Direct Request" : "Create Broadcast"}
             </h3>
             <p style={{ color: "#64748b", fontSize: 13, margin: "5px 0 0" }}>
               For {fullName || "this requester"}
@@ -726,19 +578,52 @@ const CreateBroadcastModal: React.FC<Props> = ({
             onClick={close}
             disabled={submitting}
             aria-label="Close"
-            style={{
-              border: "none",
-              background: "#f1f5f9",
-              borderRadius: 9,
-              width: 38,
-              height: 38,
-            }}
+            style={{ border: "none", background: "#f1f5f9", borderRadius: 9, width: 38, height: 38 }}
           >
             <X size={19} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit}>
+          <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
+            {(["broadcast", "direct"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={submitting}
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+                style={{
+                  ...inputStyle,
+                  flex: 1,
+                  cursor: "pointer",
+                  fontWeight: 700,
+                  background: mode === m ? "#14344A" : "#fff",
+                  color: mode === m ? "#fff" : "#14344A",
+                }}
+              >
+                {m === "broadcast" ? "Broadcast" : "Direct Request"}
+              </button>
+            ))}
+          </div>
+
+          {isDirect && (
+            <Field label="Select Caregiver *">
+              <select
+                value={providerId}
+                onChange={(e) => setProviderId(e.target.value)}
+                style={inputStyle}
+              >
+                <option value="">Select caregiver</option>
+                {caregivers.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {`${c.firstName || ""} ${c.lastName || ""}`.trim() || c.name || c.email}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
           <Field label="Select Services *">
             <details>
               <summary style={{ ...inputStyle, cursor: "pointer" }}>
@@ -747,32 +632,18 @@ const CreateBroadcastModal: React.FC<Props> = ({
                   : `${Object.keys(selected).length} service(s) selected`}
               </summary>
 
-              <div
-                style={{
-                  maxHeight: 220,
-                  overflowY: "auto",
-                  padding: 8,
-                }}
-              >
+              <div style={{ maxHeight: 220, overflowY: "auto", padding: 8 }}>
                 {services.map((service) => (
                   <label
                     key={keyOf(service)}
-                    style={{
-                      display: "flex",
-                      gap: 9,
-                      padding: 8,
-                      color: "#334155",
-                      cursor: "pointer",
-                    }}
+                    style={{ display: "flex", gap: 9, padding: 8, color: "#334155", cursor: "pointer" }}
                   >
                     <input
                       type="checkbox"
                       checked={keyOf(service) in selected}
                       onChange={() => toggleService(service)}
                     />
-                    {service.categoryName
-                      ? `${service.categoryName} - `
-                      : ""}
+                    {service.categoryName ? `${service.categoryName} - ` : ""}
                     {service.name}
                   </label>
                 ))}
@@ -780,33 +651,16 @@ const CreateBroadcastModal: React.FC<Props> = ({
             </details>
 
             {Object.entries(selected).map(([key, hours]) => (
-              <div
-                key={key}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  marginTop: 8,
-                }}
-              >
-                <span style={{ flex: 1, color: "#14344A" }}>
-                  {findService(key)?.name}
-                </span>
-
+              <div key={key} style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
+                <span style={{ flex: 1, color: "#14344A" }}>{findService(key)?.name}</span>
                 <input
                   type="number"
                   min="0.5"
                   step="0.5"
                   value={hours}
-                  onChange={(e) =>
-                    setSelected({
-                      ...selected,
-                      [key]: e.target.value,
-                    })
-                  }
+                  onChange={(e) => setSelected({ ...selected, [key]: e.target.value })}
                   style={{ ...inputStyle, width: 100 }}
                 />
-
                 <span>hrs</span>
               </div>
             ))}
@@ -814,45 +668,20 @@ const CreateBroadcastModal: React.FC<Props> = ({
 
           {/* Care Needs Questionnaire */}
           {assessmentSteps.length > 0 && (
-            <div
-              style={{
-                margin: "22px 0",
-                padding: 16,
-                border: "1px solid #dbe4ec",
-                borderRadius: 14,
-                background: "#f8fafc",
-              }}
-            >
-              <h4 style={{ margin: "0 0 5px", color: "#14344A" }}>
-                Care Needs Questionnaire
-              </h4>
-
-              <p
-                style={{
-                  color: "#64748b",
-                  fontSize: 12,
-                  margin: "0 0 14px",
-                }}
-              >
+            <div style={{ margin: "22px 0", padding: 16, border: "1px solid #dbe4ec", borderRadius: 14, background: "#f8fafc" }}>
+              <h4 style={{ margin: "0 0 5px", color: "#14344A" }}>Care Needs Questionnaire</h4>
+              <p style={{ color: "#64748b", fontSize: 12, margin: "0 0 14px" }}>
                 Please Fill In The Care Details Based On The Selected Services.
               </p>
 
               {assessmentSteps.map((step) => {
-                const answers =
-                  assessment[step.stepKey] || emptyAnswers();
-
+                const answers = assessment[step.stepKey] || emptyAnswers();
                 const expanded = !!expandedSteps[step.stepKey];
 
                 return (
                   <div
                     key={step.stepKey}
-                    style={{
-                      marginBottom: 12,
-                      border: "1px solid #e2e8f0",
-                      borderRadius: 11,
-                      overflow: "hidden",
-                      background: "#fff",
-                    }}
+                    style={{ marginBottom: 12, border: "1px solid #e2e8f0", borderRadius: 11, overflow: "hidden", background: "#fff" }}
                   >
                     <button
                       type="button"
@@ -862,63 +691,25 @@ const CreateBroadcastModal: React.FC<Props> = ({
                           [step.stepKey]: !previous[step.stepKey],
                         }))
                       }
-                      style={{
-                        width: "100%",
-                        border: "none",
-                        background: "#fff",
-                        padding: 14,
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        cursor: "pointer",
-                        textAlign: "left",
-                      }}
+                      style={{ width: "100%", border: "none", background: "#fff", padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", textAlign: "left" }}
                     >
                       <span>
-                        <strong style={{ color: "#14344A" }}>
-                          {step.template.serviceTitle}
-                        </strong>
-                        <small
-                          style={{
-                            display: "block",
-                            color: "#64748b",
-                            marginTop: 3,
-                          }}
-                        >
+                        <strong style={{ color: "#14344A" }}>{step.template.serviceTitle}</strong>
+                        <small style={{ display: "block", color: "#64748b", marginTop: 3 }}>
                           {step.template.parentTitle}
                         </small>
                       </span>
-
-                      {expanded ? (
-                        <ChevronUp size={18} />
-                      ) : (
-                        <ChevronDown size={18} />
-                      )}
+                      {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                     </button>
 
                     {expanded && (
-                      <div
-                        style={{
-                          padding: 15,
-                          borderTop: "1px solid #e2e8f0",
-                        }}
-                      >
+                      <div style={{ padding: 15, borderTop: "1px solid #e2e8f0" }}>
                         {step.template.intro && (
-                          <p style={{ color: "#64748b", fontSize: 13 }}>
-                            {step.template.intro}
-                          </p>
+                          <p style={{ color: "#64748b", fontSize: 13 }}>{step.template.intro}</p>
                         )}
 
                         {step.template.serviceNote && (
-                          <p
-                            style={{
-                              background: "#fff7ed",
-                              color: "#9a3412",
-                              padding: 10,
-                              borderRadius: 8,
-                              fontSize: 13,
-                            }}
-                          >
+                          <p style={{ background: "#fff7ed", color: "#9a3412", padding: 10, borderRadius: 8, fontSize: 13 }}>
                             {step.template.serviceNote}
                           </p>
                         )}
@@ -928,9 +719,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
                             key={field.id}
                             field={field}
                             answers={answers}
-                            onChange={(next) =>
-                              updateStepAnswers(step.stepKey, next)
-                            }
+                            onChange={(next) => updateStepAnswers(step.stepKey, next)}
                           />
                         ))}
                       </div>
@@ -943,13 +732,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
 
           <div style={gridStyle}>
             <Field label="Time Zone *">
-              <select
-                name="timeZone"
-                value={form.timeZone}
-                onChange={handleChange}
-                required
-                style={inputStyle}
-              >
+              <select name="timeZone" value={form.timeZone} onChange={handleChange} required style={inputStyle}>
                 <option value="">Select time zone</option>
                 {US_TIME_ZONES.map((zone) => (
                   <option key={zone.value} value={zone.value}>
@@ -965,34 +748,18 @@ const CreateBroadcastModal: React.FC<Props> = ({
                 name="scheduledDate"
                 value={form.scheduledDate}
                 onChange={handleChange}
-                min={new Date().toLocaleDateString("en-CA", {
-                  timeZone: form.timeZone || undefined,
-                })}
+                min={new Date().toLocaleDateString("en-CA", { timeZone: form.timeZone || undefined })}
                 required
                 style={inputStyle}
               />
             </Field>
 
             <Field label="Start Time *">
-              <input
-                type="time"
-                name="startTime"
-                value={form.startTime}
-                onChange={handleChange}
-                required
-                style={inputStyle}
-              />
+              <input type="time" name="startTime" value={form.startTime} onChange={handleChange} required style={inputStyle} />
             </Field>
 
             <Field label="End Time *">
-              <input
-                type="time"
-                name="endTime"
-                value={form.endTime}
-                onChange={handleChange}
-                required
-                style={inputStyle}
-              />
+              <input type="time" name="endTime" value={form.endTime} onChange={handleChange} required style={inputStyle} />
             </Field>
 
             <Field label="Duration (Minutes)">
@@ -1004,41 +771,24 @@ const CreateBroadcastModal: React.FC<Props> = ({
             <input
               readOnly
               style={readOnlyStyle}
-              value={[
-                address.street,
-                address.city,
-                address.state,
-                address.zipCode,
-                address.country,
-              ]
+              value={[address.street, address.city, address.state, address.zipCode, address.country]
                 .filter(Boolean)
                 .join(", ")}
             />
           </Field>
 
           <Field label="Tasks (one per line)">
-            <textarea
-              name="tasks"
-              rows={3}
-              value={form.tasks}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <textarea name="tasks" rows={3} value={form.tasks} onChange={handleChange} style={inputStyle} />
           </Field>
 
-          <Field label="Broadcast Radius (Miles)">
-            <input
-              type="number"
-              name="radius"
-              min="1"
-              value={form.radius}
-              onChange={handleChange}
-              style={inputStyle}
-            />
-            <small style={{ color: "#94a3b8" }}>
-             Caregiver reach is determined by the travel distance in miles and their designated work area.
-            </small>
-          </Field>
+          {!isDirect && (
+            <Field label="Broadcast Radius (Miles)">
+              <input type="number" name="radius" min="1" value={form.radius} onChange={handleChange} style={inputStyle} />
+              <small style={{ color: "#94a3b8" }}>
+                Caregiver reach is determined by the travel distance in miles and their designated work area.
+              </small>
+            </Field>
+          )}
 
           <Field label="Special Instructions">
             <textarea
@@ -1051,14 +801,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
             />
           </Field>
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: 12,
-              marginTop: 16,
-            }}
-          >
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 16 }}>
             <button
               type="button"
               onClick={close}
@@ -1071,16 +814,9 @@ const CreateBroadcastModal: React.FC<Props> = ({
             <button
               type="submit"
               disabled={submitting || loadingServices}
-              style={{
-                ...inputStyle,
-                width: "auto",
-                background: "#14344A",
-                color: "#fff",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
+              style={{ ...inputStyle, width: "auto", background: "#14344A", color: "#fff", fontWeight: 700, cursor: "pointer" }}
             >
-              {submitting ? "Creating..." : "Create Broadcast"}
+              {submitting ? "Sending..." : isDirect ? "Send Direct Request" : "Create Broadcast"}
             </button>
           </div>
         </form>

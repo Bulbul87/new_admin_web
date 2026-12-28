@@ -68,3 +68,41 @@ export const createAdminBroadcast = async (
 
   return api.post<AdminBroadcastResponse>("/admin/broadcasts/create", payload);
 };
+
+
+export type AdminDirectPayload = Omit<AdminBroadcastPayload, "location" | "radius"> & {
+  providerId: string;
+  location: {
+    address: {
+      street: string;
+      city?: string;
+      state?: string;
+      zipCode?: string;
+      country?: string;
+    };
+    coordinates: [number, number]; // [lng, lat]
+  };
+};
+
+export interface AdminDirectResponse {
+  success: boolean;
+  message: string;
+  code?: string;
+  data?: { booking?: { _id: string; publicServiceId?: string } };
+}
+
+export const createAdminDirectRequest = async (
+  payload: AdminDirectPayload
+): Promise<AdminDirectResponse> => {
+  if (!payload.requesterId) throw new Error("Requester ID is required.");
+  if (!payload.providerId) throw new Error("Please select a caregiver.");
+  if (!payload.serviceId) throw new Error("Please select a service.");
+  if (!payload.scheduledDate) throw new Error("Please select a scheduled date.");
+  if (!payload.schedulingTimeZone) throw new Error("Please select a time zone.");
+  if (!(payload.duration > 0)) throw new Error("Please enter a valid duration.");
+  if (payload.location?.coordinates?.length !== 2) {
+    throw new Error("Requester map location is missing.");
+  }
+
+  return api.post<AdminDirectResponse>("/admin/broadcasts/direct", payload);
+};
