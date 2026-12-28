@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { forgotPassword } from "../service/auth.service";
 import { FaEnvelope } from "react-icons/fa";
-import { toast } from "react-toastify/unstyled";
+import { toast } from "react-toastify";
 
 const ForgotPassword: React.FC = () => {
 

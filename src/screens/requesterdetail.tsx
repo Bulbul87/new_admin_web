@@ -32,7 +32,7 @@ import {
 
 import CreateBroadcastModal from "../components/broadcast"; 
 import "../css/requester.css";
-import { toast } from "react-toastify/unstyled";
+import { toast } from "react-toastify";
 
 interface UserAvatarProps {
   profileImage?: string | null;
