@@ -567,7 +567,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
 
     if (serviceKeys.some((key) => !findService(key)?.servId)) {
       return void toast.error(
-        "Selected service ka servId catalog mein missing hai."
+        "selected service is missing a servId in the service catalog."
       );
     }
 
@@ -588,7 +588,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
       coords.length !== 2 ||
       (Number(coords[0]) === 0 && Number(coords[1]) === 0)
     ) {
-      return void toast.error("Requester ki map location saved nahi hai.");
+      return void toast.error("Requester map location is not saved.");
     }
 
     try {
@@ -834,7 +834,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
                   margin: "0 0 14px",
                 }}
               >
-                Selected services ke according care details fill karein.
+                Please Fill In The Care Details Based On The Selected Services.
               </p>
 
               {assessmentSteps.map((step) => {
@@ -1000,7 +1000,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
             </Field>
           </div>
 
-          <Field label="Service Location (requester profile se)">
+          <Field label="Service Location (In Requester Profile )">
             <input
               readOnly
               style={readOnlyStyle}
@@ -1036,7 +1036,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
               style={inputStyle}
             />
             <small style={{ color: "#94a3b8" }}>
-              Caregiver reach state miles aur unke work area se tay hoti hai.
+             Caregiver reach is determined by the travel distance in miles and their designated work area.
             </small>
           </Field>
 
