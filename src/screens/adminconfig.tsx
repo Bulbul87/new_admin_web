@@ -4,12 +4,14 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaShieldAlt, FaLock } from 'react-icons/fa';
 import { api } from '../service/api';
+import { getStates, type StateOption } from '../service/pricingService';
 
 interface AgeSettings {
   registrationMinAge: number;
   requestorBookingMinAge: number;
   selfCareMinAge: number;
   maxCareHoursPerWeek: number;
+  allowedStates: (StateOption | string)[];
 }
 
 const DEFAULT_SETTINGS: AgeSettings = {
@@ -17,17 +19,57 @@ const DEFAULT_SETTINGS: AgeSettings = {
   requestorBookingMinAge: 18,
   selfCareMinAge: 55,
   maxCareHoursPerWeek: 56,
+  allowedStates: [],
 };
 
 const Adminconfigscreen: React.FC = () => {
   const navigate = useNavigate();
 
   const [settings, setSettings] = useState<AgeSettings>(DEFAULT_SETTINGS);
+
+  const [states, setStates] = useState<StateOption[]>([]);
+  const [selectedStateIds, setSelectedStateIds] = useState<string[]>([]);
+  const [stateSearch, setStateSearch] = useState('');
+
   const [loading, setLoading] = useState(true);
+  const [statesLoading, setStatesLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
+
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  // Extract State IDs from populated or unpopulated response
+  const getStateIds = (
+    allowedStates: (StateOption | string)[] = []
+  ): string[] => {
+    return allowedStates
+      .map(state =>
+        typeof state === 'string' ? state : state?._id
+      )
+      .filter((id): id is string => Boolean(id));
+  };
+
+  // Fetch states using existing State API service
+  const fetchStates = async () => {
+    try {
+      setStatesLoading(true);
+
+      const response = await getStates();
+
+      setStates(response || []);
+    } catch (err) {
+      console.error('Failed to fetch states:', err);
+
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load states.'
+      );
+    } finally {
+      setStatesLoading(false);
+    }
+  };
 
   // Load age settings from backend
   const fetchSettings = async () => {
@@ -37,17 +79,24 @@ const Adminconfigscreen: React.FC = () => {
 
       const response = await api.get<AgeSettings>('/age');
 
+      const allowedStates = response.allowedStates || [];
+
       setSettings({
         registrationMinAge: Number(response.registrationMinAge ?? 18),
         requestorBookingMinAge: Number(response.requestorBookingMinAge ?? 18),
         selfCareMinAge: Number(response.selfCareMinAge ?? 55),
         maxCareHoursPerWeek: Number(response.maxCareHoursPerWeek ?? 56),
+        allowedStates,
       });
+
+      setSelectedStateIds(getStateIds(allowedStates));
     } catch (err) {
       console.error('Failed to fetch age settings:', err);
 
       toast.error(
-        err instanceof Error ? err.message : 'Unable to load age settings.'
+        err instanceof Error
+          ? err.message
+          : 'Unable to load age settings.'
       );
     } finally {
       setLoading(false);
@@ -55,14 +104,63 @@ const Adminconfigscreen: React.FC = () => {
   };
 
   useEffect(() => {
+    fetchStates();
     fetchSettings();
   }, []);
 
-  const handleChange = (field: keyof AgeSettings, value: string) => {
-    setSettings((prev) => ({
+  // Handle age field changes
+  const handleChange = (
+    field: keyof Omit<AgeSettings, 'allowedStates'>,
+    value: string
+  ) => {
+    setSettings(prev => ({
       ...prev,
       [field]: value === '' ? 0 : Number(value),
     }));
+
+    setMessage('');
+    setError('');
+  };
+
+  // Select / deselect individual state
+  const handleStateToggle = (stateId: string) => {
+    setSelectedStateIds(prev =>
+      prev.includes(stateId)
+        ? prev.filter(id => id !== stateId)
+        : [...prev, stateId]
+    );
+
+    setMessage('');
+    setError('');
+  };
+
+  // Search states
+  const filteredStates = states.filter(state => {
+    const search = stateSearch.toLowerCase().trim();
+
+    return (
+      state.name.toLowerCase().includes(search) ||
+      (state.code || '').toLowerCase().includes(search)
+    );
+  });
+
+  // Select / deselect all filtered states
+  const allFilteredSelected =
+    filteredStates.length > 0 &&
+    filteredStates.every(state =>
+      selectedStateIds.includes(state._id)
+    );
+
+  const handleSelectAllStates = () => {
+    const filteredIds = filteredStates.map(state => state._id);
+
+    setSelectedStateIds(prev => {
+      if (allFilteredSelected) {
+        return prev.filter(id => !filteredIds.includes(id));
+      }
+
+      return [...new Set([...prev, ...filteredIds])];
+    });
 
     setMessage('');
     setError('');
@@ -99,26 +197,39 @@ const Adminconfigscreen: React.FC = () => {
       setError('');
       setMessage('');
 
+      const payload = {
+        registrationMinAge: settings.registrationMinAge,
+        requestorBookingMinAge: settings.requestorBookingMinAge,
+        selfCareMinAge: settings.selfCareMinAge,
+        maxCareHoursPerWeek: settings.maxCareHoursPerWeek,
+        allowedStates: selectedStateIds,
+      };
+
       const response = await api.put<AgeSettings>(
         '/age',
-        settings
+        payload
       );
 
+      const allowedStates = response.allowedStates || [];
+
       setSettings({
-        registrationMinAge: Number(response.registrationMinAge),
-        requestorBookingMinAge: Number(response.requestorBookingMinAge),
-        selfCareMinAge: Number(response.selfCareMinAge),
-        maxCareHoursPerWeek: Number(
-          response.maxCareHoursPerWeek ?? 56
-        ),
+        registrationMinAge: Number(response.registrationMinAge ?? 18),
+        requestorBookingMinAge: Number(response.requestorBookingMinAge ?? 18),
+        selfCareMinAge: Number(response.selfCareMinAge ?? 55),
+        maxCareHoursPerWeek: Number(response.maxCareHoursPerWeek ?? 56),
+        allowedStates,
       });
 
-      toast.success("Age settings saved successfully.");
+      setSelectedStateIds(getStateIds(allowedStates));
+
+      toast.success('Age settings saved successfully.');
     } catch (err) {
       console.error('Failed to save age settings:', err);
 
       toast.error(
-        err instanceof Error ? err.message : 'Unable to save age settings.'
+        err instanceof Error
+          ? err.message
+          : 'Unable to save age settings.'
       );
     } finally {
       setSaving(false);
@@ -134,21 +245,26 @@ const Adminconfigscreen: React.FC = () => {
 
       const response = await api.delete<AgeSettings>('/age');
 
+      const allowedStates = response.allowedStates || [];
+
       setSettings({
-        registrationMinAge: Number(response.registrationMinAge),
-        requestorBookingMinAge: Number(response.requestorBookingMinAge),
-        selfCareMinAge: Number(response.selfCareMinAge),
-        maxCareHoursPerWeek: Number(
-          response.maxCareHoursPerWeek ?? 56
-        ),
+        registrationMinAge: Number(response.registrationMinAge ?? 18),
+        requestorBookingMinAge: Number(response.requestorBookingMinAge ?? 18),
+        selfCareMinAge: Number(response.selfCareMinAge ?? 55),
+        maxCareHoursPerWeek: Number(response.maxCareHoursPerWeek ?? 56),
+        allowedStates,
       });
+
+      setSelectedStateIds(getStateIds(allowedStates));
 
       toast.success('Age settings reset successfully.');
     } catch (err) {
       console.error('Failed to reset age settings:', err);
 
       toast.error(
-        err instanceof Error ? err.message : 'Unable to reset age settings.'
+        err instanceof Error
+          ? err.message
+          : 'Unable to reset age settings.'
       );
     } finally {
       setResetting(false);
@@ -208,20 +324,20 @@ const Adminconfigscreen: React.FC = () => {
             { label: 'Set Transportation Distance', path: '/settransportation-distance' },
             { label: 'Manage Status Templates', path: '/statustemplates' },
             { label: 'Video Management', path: '/videomanagement' },
-          ].map((item) => (
+          ].map(item => (
             <button
               key={item.path}
               onClick={() => navigate(item.path)}
               style={{
-                background: "linear-gradient(135deg, #14344A, #163A5F)",
-                color: "#fff",
-                border: "none",
-                padding: "14px 20px",
-                borderRadius: "8px",
-                fontSize: "14px",
+                background: 'linear-gradient(135deg, #14344A, #163A5F)',
+                color: '#fff',
+                border: 'none',
+                padding: '14px 20px',
+                borderRadius: '8px',
+                fontSize: '14px',
                 fontWeight: 600,
-                cursor: "pointer",
-                boxShadow: "0 4px 10px rgba(20, 52, 74, 0.2)",
+                cursor: 'pointer',
+                boxShadow: '0 4px 10px rgba(20, 52, 74, 0.2)',
               }}
             >
               {item.label}
@@ -264,41 +380,36 @@ const Adminconfigscreen: React.FC = () => {
             </div>
 
             <div>
-              <h3
-                style={{
-                  margin: 0,
-                  color: '#14344A',
-                  fontSize: '19px',
-                  fontWeight: 700,
-                }}
-              >
-                Age Configuration
+              <h3 style={{
+                margin: 0,
+                color: '#14344A',
+                fontSize: '19px',
+                fontWeight: 700,
+              }}>
+                Admin Configuration
               </h3>
 
-              <p
-                style={{
-                  margin: '5px 0 0',
-                  color: '#82909c',
-                  fontSize: '13px',
-                }}
-              >
-                Set Minimum Age Requirements and Care Hour Limits
+              <p style={{
+                margin: '5px 0 0',
+                color: '#82909c',
+                fontSize: '13px',
+              }}>
+                Set Minimum Age Requirements and Care Hour Limits and Configure Allowed States for SeniorAmerica.
               </p>
             </div>
           </div>
 
           {loading ? (
-            <div
-              style={{
-                padding: '35px 0',
-                textAlign: 'center',
-                color: '#607789',
-              }}
-            >
+            <div style={{
+              padding: '35px 0',
+              textAlign: 'center',
+              color: '#607789',
+            }}>
               Loading age settings...
             </div>
           ) : (
             <>
+              {/* Age Fields */}
               <div
                 style={{
                   display: 'grid',
@@ -306,117 +417,285 @@ const Adminconfigscreen: React.FC = () => {
                   gap: '22px',
                 }}
               >
-                {/* Registration Minimum Age */}
                 <div>
                   <label style={labelStyle}>
                     Registration Minimum Age
                   </label>
-
                   <input
                     type="number"
                     min={1}
                     max={120}
                     value={settings.registrationMinAge}
-                    onChange={(e) =>
+                    onChange={e =>
                       handleChange('registrationMinAge', e.target.value)
                     }
                     style={inputStyle}
                   />
-
-                  <small
-                    style={{
-                      color: '#83919c',
-                      display: 'block',
-                      marginTop: '7px',
-                    }}
-                  >
+                  <small style={{
+                    color: '#83919c',
+                    display: 'block',
+                    marginTop: '7px',
+                  }}>
                     Minimum Age Required For Registration
                   </small>
                 </div>
 
-                {/* Requestor Booking Minimum Age */}
                 <div>
                   <label style={labelStyle}>
                     Requestor Booking Minimum Age
                   </label>
-
                   <input
                     type="number"
                     min={1}
                     max={120}
                     value={settings.requestorBookingMinAge}
-                    onChange={(e) =>
+                    onChange={e =>
                       handleChange('requestorBookingMinAge', e.target.value)
                     }
                     style={inputStyle}
                   />
-
-                  <small
-                    style={{
-                      color: '#83919c',
-                      display: 'block',
-                      marginTop: '7px',
-                    }}
-                  >
+                  <small style={{
+                    color: '#83919c',
+                    display: 'block',
+                    marginTop: '7px',
+                  }}>
                     Minimum Age Required To Book A Service
                   </small>
                 </div>
 
-                {/* Self Care Minimum Age */}
                 <div>
                   <label style={labelStyle}>
                     Self Care Minimum Age
                   </label>
-
                   <input
                     type="number"
                     min={1}
                     max={120}
                     value={settings.selfCareMinAge}
-                    onChange={(e) =>
+                    onChange={e =>
                       handleChange('selfCareMinAge', e.target.value)
                     }
                     style={inputStyle}
                   />
-
-                  <small
-                    style={{
-                      color: '#83919c',
-                      display: 'block',
-                      marginTop: '7px',
-                    }}
-                  >
+                  <small style={{
+                    color: '#83919c',
+                    display: 'block',
+                    marginTop: '7px',
+                  }}>
                     Minimum Age Required For Self-Care Eligibility
                   </small>
                 </div>
 
-                {/* Maximum Care Hours Per Week */}
                 <div>
                   <label style={labelStyle}>
                     Maximum Care Hours Per Week
                   </label>
-
                   <input
                     type="number"
                     min={1}
                     max={168}
                     value={settings.maxCareHoursPerWeek}
-                    onChange={(e) =>
+                    onChange={e =>
                       handleChange('maxCareHoursPerWeek', e.target.value)
                     }
                     style={inputStyle}
                   />
-
-                  <small
-                    style={{
-                      color: '#83919c',
-                      display: 'block',
-                      marginTop: '7px',
-                    }}
-                  >
+                  <small style={{
+                    color: '#83919c',
+                    display: 'block',
+                    marginTop: '7px',
+                  }}>
                     Maximum Allowed Care Hours Between CS and CG Per Week
                   </small>
                 </div>
+              </div>
+
+              {/* Allowed States */}
+              <div
+                style={{
+                  marginTop: '30px',
+                  paddingTop: '25px',
+                  borderTop: '1px solid #edf1f4',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '12px',
+                    marginBottom: '16px',
+                  }}
+                >
+                  <div>
+                    <h4 style={{
+                      margin: 0,
+                      color: '#14344A',
+                      fontSize: '16px',
+                      fontWeight: 700,
+                    }}>
+                      Allowed States
+                    </h4>
+
+                    <p style={{
+                      margin: '5px 0 0',
+                      color: '#83919c',
+                      fontSize: '13px',
+                    }}>
+                      Select states available across SeniorAmerica.
+                    </p>
+                  </div>
+
+                  <div style={{
+                    background: '#eaf2f8',
+                    color: '#14344A',
+                    padding: '8px 14px',
+                    borderRadius: '8px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                  }}>
+                    {selectedStateIds.length} States Selected
+                  </div>
+                </div>
+
+                {/* Search and Select All */}
+                <div style={{
+                  display: 'flex',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                  marginBottom: '15px',
+                }}>
+                  <input
+                    type="text"
+                    placeholder="Search state by name or code..."
+                    value={stateSearch}
+                    onChange={e => setStateSearch(e.target.value)}
+                    style={{
+                      ...inputStyle,
+                      flex: 1,
+                      minWidth: '200px',
+                    }}
+                  />
+
+                  <button
+                    type="button"
+                    onClick={handleSelectAllStates}
+                    disabled={statesLoading || filteredStates.length === 0}
+                    style={{
+                      padding: '12px 18px',
+                      border: '1px solid #d7e0e8',
+                      borderRadius: '10px',
+                      background: '#fff',
+                      color: '#14344A',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {allFilteredSelected ? 'Deselect All' : 'Select All'}
+                  </button>
+                </div>
+
+                {/* State Checkboxes */}
+                <div style={{
+                  border: '1px solid #e4ebf1',
+                  borderRadius: '12px',
+                  padding: '15px',
+                  maxHeight: '320px',
+                  overflowY: 'auto',
+                  background: '#fbfcfe',
+                }}>
+                  {statesLoading ? (
+                    <p style={{
+                      textAlign: 'center',
+                      color: '#607789',
+                    }}>
+                      Loading states...
+                    </p>
+                  ) : states.length === 0 ? (
+                    <p style={{
+                      textAlign: 'center',
+                      color: '#83919c',
+                    }}>
+                      No states available.
+                    </p>
+                  ) : filteredStates.length === 0 ? (
+                    <p style={{
+                      textAlign: 'center',
+                      color: '#83919c',
+                    }}>
+                      No matching states found.
+                    </p>
+                  ) : (
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                      gap: '10px',
+                    }}>
+                      {filteredStates.map(state => {
+                        const isSelected = selectedStateIds.includes(state._id);
+
+                        return (
+                          <label
+                            key={state._id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '10px',
+                              padding: '11px 12px',
+                              border: isSelected
+                                ? '1px solid #3185b5'
+                                : '1px solid #e4ebf1',
+                              borderRadius: '9px',
+                              background: isSelected ? '#edf6fc' : '#fff',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => handleStateToggle(state._id)}
+                              style={{
+                                width: '16px',
+                                height: '16px',
+                                accentColor: '#163A5F',
+                                cursor: 'pointer',
+                              }}
+                            />
+
+                            <span style={{
+                              fontSize: '14px',
+                              fontWeight: isSelected ? 600 : 500,
+                              color: '#263e50',
+                            }}>
+                              {state.name}
+
+                              {state.code && (
+                                <span style={{
+                                  marginLeft: '6px',
+                                  color: '#83919c',
+                                  fontSize: '12px',
+                                }}>
+                                  ({state.code})
+                                </span>
+                              )}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <small style={{
+                  display: 'block',
+                  color: '#83919c',
+                  marginTop: '10px',
+                  lineHeight: 1.5,
+                }}>
+                  Only selected states will be configured as allowed states.
+                  Click Save Settings to save your selection.
+                </small>
               </div>
 
               {message && (
@@ -451,17 +730,15 @@ const Adminconfigscreen: React.FC = () => {
                 </div>
               )}
 
-              {/* Save and Reset Buttons */}
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                  marginTop: '28px',
-                  paddingTop: '22px',
-                  borderTop: '1px solid #edf1f4',
-                }}
-              >
+              {/* Save and Reset */}
+              <div style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '12px',
+                marginTop: '28px',
+                paddingTop: '22px',
+                borderTop: '1px solid #edf1f4',
+              }}>
                 <button
                   type="button"
                   onClick={handleSave}
@@ -505,27 +782,25 @@ const Adminconfigscreen: React.FC = () => {
         </div>
 
         {/* Information */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '12px',
-            marginTop: '20px',
-            padding: '16px 18px',
-            borderRadius: '12px',
-            background: '#eaf2f8',
-            color: '#426176',
-            fontSize: '13px',
-            lineHeight: 1.6,
-          }}
-        >
+        <div style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: '12px',
+          marginTop: '20px',
+          padding: '16px 18px',
+          borderRadius: '12px',
+          background: '#eaf2f8',
+          color: '#426176',
+          fontSize: '13px',
+          lineHeight: 1.6,
+        }}>
           <FaLock style={{ marginTop: '3px', flexShrink: 0 }} />
 
           <span>
-            These settings control age validation and maximum weekly care
-            hour configuration in the application. Changes will take effect
-            only if the backend validation APIs read the updated values
-            from the database.
+            These settings control age validation, maximum weekly care
+            hours, and allowed states configuration. State restrictions
+            will apply to registration and booking once enforced by
+            the corresponding backend validation APIs.
           </span>
         </div>
       </div>
@@ -534,5 +809,3 @@ const Adminconfigscreen: React.FC = () => {
 };
 
 export default Adminconfigscreen;
-
-
