@@ -1,13 +1,11 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import { X, ChevronDown, ChevronUp } from "lucide-react";
-import { toast } from "react-toastify/unstyled";
+import { toast } from "react-toastify";
 import {
   createAdminBroadcast,
   createAdminDirectRequest,
   US_TIME_ZONES,
 } from "../service/adminbroadcastservice";
-// TODO: apni admin service file ka sahi naam lagao
 import { getAllProviders } from "../service/admin.service";
 import { serviceApi } from "../service/service_catlog";
 import { findCareNeedsTemplate } from "../service/careNeedsQuestionCatalog";
@@ -243,6 +241,10 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [assessment, setAssessment] = useState<CareNeedsAssessmentAnswers>({});
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
+  // Each selected service gets its own time range for the common scheduled date.
+  const [serviceTimes, setServiceTimes] = useState<
+    Record<string, { start: string; end: string }>
+  >({});
 
   // Direct request
   const [mode, setMode] = useState<"broadcast" | "direct">("broadcast");
@@ -252,15 +254,34 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
 
   const [form, setForm] = useState({
     scheduledDate: "",
-    startTime: "",
-    endTime: "",
     timeZone: "",
     tasks: "",
     radius: "25",
     specialInstructions: "",
   });
 
-  const duration = minutesBetween(form.startTime, form.endTime);
+  // Overall duration is the sum of each selected service's individual duration.
+  const duration = Object.keys(selected).reduce((total, key) => {
+    const time = serviceTimes[key];
+    return total + minutesBetween(time?.start || "", time?.end || "");
+  }, 0);
+
+  const totalDurationHours = duration / 60;
+
+  const updateServiceTime = (
+    key: string,
+    field: "start" | "end",
+    value: string
+  ) => {
+    setServiceTimes((previous) => ({
+      ...previous,
+      [key]: {
+        start: previous[key]?.start || "",
+        end: previous[key]?.end || "",
+        [field]: value,
+      },
+    }));
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -349,8 +370,17 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
 
     if (adding) {
       next[key] = String(defaultHours(service));
+      setServiceTimes((previous) => ({
+        ...previous,
+        [key]: { start: "", end: "" },
+      }));
     } else {
       delete next[key];
+      setServiceTimes((previous) => {
+        const copy = { ...previous };
+        delete copy[key];
+        return copy;
+      });
 
       const parentId = String(service.categoryId || "");
       const subId = String(service._id || service.servId || "");
@@ -444,8 +474,27 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
       return void toast.error("selected service is missing a servId in the service catalog.");
     }
 
+    if (!form.scheduledDate) {
+      return void toast.error("Please select a scheduled date.");
+    }
+
+    const invalidServiceTime = serviceKeys.find((key) => {
+      const time = serviceTimes[key];
+      return (
+        !time?.start ||
+        !time?.end ||
+        minutesBetween(time.start, time.end) <= 0
+      );
+    });
+
+    if (invalidServiceTime) {
+      return void toast.error(
+        `Please select a valid start and end time for ${findService(invalidServiceTime)?.name || "each service"}.`
+      );
+    }
+
     if (duration <= 0) {
-      return void toast.error("End time must be later than start time.");
+      return void toast.error("Please enter valid time ranges for all selected services.");
     }
 
     const assessmentError = validateAssessment();
@@ -488,14 +537,33 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
         serviceId: findService(serviceKeys[0])?.categoryId,
         pricingLines: serviceKeys.map((key) => {
           const service = findService(key);
+          const time = serviceTimes[key];
+          const serviceDuration = minutesBetween(time.start, time.end);
+
           return {
             serviceId: String(service.servId),
             categoryId: service.categoryId,
+            // Keep the existing pricing-hours value unchanged.
             hours: Number(selected[key]),
+            startTime: time.start,
+            endTime: time.end,
+            duration: serviceDuration,
           };
         }),
         scheduledDate: form.scheduledDate,
-        scheduledTime: { start: form.startTime, end: form.endTime },
+        // Keep the existing top-level time field compatible with the current API.
+        // Per-service time ranges are also sent inside each pricingLines item.
+        scheduledTime: {
+          start: serviceKeys
+            .map((key) => serviceTimes[key]?.start)
+            .filter(Boolean)
+            .sort()[0],
+          end: serviceKeys
+            .map((key) => serviceTimes[key]?.end)
+            .filter(Boolean)
+            .sort()
+            .slice(-1)[0],
+        },
         schedulingTimeZone: form.timeZone,
         duration,
         tasks: form.tasks
@@ -650,20 +718,54 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
               </div>
             </details>
 
-            {Object.entries(selected).map(([key, hours]) => (
-              <div key={key} style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
-                <span style={{ flex: 1, color: "#14344A" }}>{findService(key)?.name}</span>
-                <input
-                  type="number"
-                  min="0.5"
-                  step="0.5"
-                  value={hours}
-                  onChange={(e) => setSelected({ ...selected, [key]: e.target.value })}
-                  style={{ ...inputStyle, width: 100 }}
-                />
-                <span>hrs</span>
-              </div>
-            ))}
+            {Object.keys(selected).map((key) => {
+              const service = findService(key);
+              const time = serviceTimes[key] || { start: "", end: "" };
+              const serviceMinutes = minutesBetween(time.start, time.end);
+
+              return (
+                <div
+                  key={key}
+                  style={{
+                    marginTop: 12,
+                    padding: 12,
+                    border: "1px solid #dbe4ec",
+                    borderRadius: 10,
+                    background: "#f8fafc",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 10 }}>
+                    <strong style={{ color: "#14344A" }}>{service?.name}</strong>
+                    <span style={{ color: "#475569", fontSize: 13, whiteSpace: "nowrap" }}>
+                      {serviceMinutes > 0
+                        ? `${(serviceMinutes / 60).toFixed(2)} hrs`
+                        : "Set service time"}
+                    </span>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12 }}>
+                    <Field label="Start Time *">
+                      <input
+                        type="time"
+                        value={time.start}
+                        onChange={(e) => updateServiceTime(key, "start", e.target.value)}
+                        required
+                        style={inputStyle}
+                      />
+                    </Field>
+                    <Field label="End Time *">
+                      <input
+                        type="time"
+                        value={time.end}
+                        onChange={(e) => updateServiceTime(key, "end", e.target.value)}
+                        required
+                        style={inputStyle}
+                      />
+                    </Field>
+                  </div>
+                </div>
+              );
+            })}
           </Field>
 
           {/* Care Needs Questionnaire */}
@@ -752,18 +854,15 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
                 required
                 style={inputStyle}
               />
+             
             </Field>
 
-            <Field label="Start Time *">
-              <input type="time" name="startTime" value={form.startTime} onChange={handleChange} required style={inputStyle} />
-            </Field>
-
-            <Field label="End Time *">
-              <input type="time" name="endTime" value={form.endTime} onChange={handleChange} required style={inputStyle} />
-            </Field>
-
-            <Field label="Duration (Minutes)">
-              <input value={duration} readOnly style={readOnlyStyle} />
+            <Field label="Total Duration (Hours)">
+              <input
+                value={`${totalDurationHours.toFixed(2)} hrs (${duration} min)`}
+                readOnly
+                style={readOnlyStyle}
+              />
             </Field>
           </div>
 
