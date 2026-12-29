@@ -189,26 +189,26 @@ const SummaryCard = ({
 const audienceOptions = [
   {
     value: "all",
-    label: "All users",
-    description: "Requestors and caregivers",
+    label: "All Users",
+    description: "Requestors And Caregivers",
     icon: UsersRound,
   },
   {
     value: "requestors",
     label: "Requestors",
-    description: "All service requestors",
+    description: "All Service Requestors",
     icon: UserRound,
   },
   {
     value: "caregivers",
     label: "Caregivers",
-    description: "All care providers",
+    description: "All Care Givers",
     icon: Users,
   },
   {
     value: "user",
-    label: "Specific user",
-    description: "Choose one or multiple users",
+    label: "Specific User",
+    description: "Choose One Or Multiple Users",
     icon: Search,
   },
 ];
@@ -529,7 +529,7 @@ const Notifications = () => {
       });
 
       if (ok.length === 0) {
-        toast.info("History abhi load nahi ho payi", {
+        toast.info("History Not Available", {
           toastId: "history-error",
         });
       }
@@ -788,8 +788,8 @@ const Notifications = () => {
         if (successful > 0 && failed === 0) {
           toast.success(
             sendWhen === "schedule"
-              ? `${successful} notifications scheduled successfully`
-              : `${successful} notifications submitted successfully`
+              ? `${successful} Notifications scheduled successfully`
+              : `${successful} Notifications submitted successfully`
           );
         } else if (successful > 0 && failed > 0) {
           toast.warning(
@@ -1121,7 +1121,7 @@ const Notifications = () => {
         <div className="ntf-header__actions">
           <span className="ntf-live">
             <span className="ntf-live__dot" />
-            Service online
+            Service Online
           </span>
 
           <button
@@ -1145,35 +1145,35 @@ const Notifications = () => {
 
       <section className="ntf-stats">
         <SummaryCard
-          label="Total notifications"
+          label="Total Notifications"
           value={formatNumber(pagination.total)}
           icon={Bell}
           tone="blue"
-          description="All matching records"
+          description="All Matching Records"
         />
 
         <SummaryCard
-          label="Sent on this page"
+          label="Sent On This Page"
           value={formatNumber(totalSent)}
           icon={CheckCircle2}
           tone="green"
-          description="Successfully delivered"
+          description="Successfully Delivered"
         />
 
         <SummaryCard
-          label="Scheduled on this page"
+          label="Scheduled On This Page"
           value={formatNumber(totalScheduled)}
           icon={CalendarClock}
           tone="violet"
-          description="Waiting to be sent"
+          description="Waiting To Be Sent"
         />
 
         <SummaryCard
-          label="Sending now"
+          label="Sending Now"
           value={formatNumber(totalSending)}
           icon={Radio}
           tone="amber"
-          description="Active deliveries"
+          description="Active Deliveries"
         />
       </section>
 
@@ -1188,7 +1188,7 @@ const Notifications = () => {
 
             <div>
               <h2 className="ntf-section-title">
-                New notification
+                New Notification
               </h2>
 
               <p className="ntf-section-sub">
@@ -1210,7 +1210,7 @@ const Notifications = () => {
                 </span>
 
                 <h3 className="ntf-step__title">
-                  Who should receive it?
+                  Who Should Receive It?
                 </h3>
               </div>
 
@@ -1263,7 +1263,7 @@ const Notifications = () => {
               {audience === "user" && (
                 <div className="ntf-user-search">
                   <label className="ntf-label">
-                    Find users
+                    Find Users
                   </label>
 
                   {/* SELECTED USERS */}
@@ -1366,7 +1366,7 @@ const Notifications = () => {
                       className="ntf-select ntf-select--role"
                     >
                       <option value="">
-                        All roles
+                        All Roles
                       </option>
 
                       <option value="requestor">
@@ -1390,7 +1390,7 @@ const Notifications = () => {
                               size={16}
                               className="ntf-spin"
                             />
-                            Searching users...
+                            Searching Users...
                           </div>
                         ) : userResults.filter(
                             (user) =>
@@ -1476,7 +1476,7 @@ const Notifications = () => {
                 </span>
 
                 <h3 className="ntf-step__title">
-                  What do you want to say?
+                  What Do You Want To Say?
                 </h3>
               </div>
 
@@ -1548,7 +1548,7 @@ const Notifications = () => {
                 </span>
 
                 <h3 className="ntf-step__title">
-                  When should it go out?
+                  When Should It Go Out?
                 </h3>
               </div>
 
@@ -1619,7 +1619,7 @@ const Notifications = () => {
 
               <div className="ntf-reach__body">
                 <p className="ntf-reach__title">
-                  Audience reach
+                  Audience Reach
                 </p>
 
                 {loadingCount ? (
@@ -1628,7 +1628,7 @@ const Notifications = () => {
                       size={15}
                       className="ntf-spin"
                     />
-                    Calculating audience...
+                    Calculating Audience...
                   </div>
                 ) : audience === "user" &&
                   selectedUsers.length === 0 ? (
@@ -1638,12 +1638,12 @@ const Notifications = () => {
                 ) : audienceCount ? (
                   <>
                     <p className="ntf-reach__text">
-                      Expected reach:{" "}
+                      Expected Reach:{" "}
                       <strong className="ntf-reach__strong">
                         {formatNumber(
                           audienceCount.recipients
                         )}{" "}
-                        users
+                        Users
                       </strong>
                     </p>
 
@@ -1651,7 +1651,7 @@ const Notifications = () => {
                       {formatNumber(
                         audienceCount.withDevices
                       )}{" "}
-                      users have registered push-enabled devices.
+                      Users have registered push-enabled devices.
                     </p>
                   </>
                 ) : (
@@ -1688,12 +1688,12 @@ const Notifications = () => {
               ) : sendWhen === "schedule" ? (
                 <>
                   <CalendarClock size={18} />
-                  Schedule notification
+                  Schedule Notification
                 </>
               ) : (
                 <>
                   <Send size={18} />
-                  Send notification
+                  Send Notification
                 </>
               )}
             </button>
@@ -1722,7 +1722,7 @@ const Notifications = () => {
           </div>
 
           <div className="ntf-records">
-            {formatNumber(pagination.total)} records
+            {formatNumber(pagination.total)} Records
           </div>
         </div>
 
@@ -1877,7 +1877,7 @@ const Notifications = () => {
                     </div>
 
                     <p className="ntf-empty__title">
-                      No notifications found
+                      No Notifications Found
                     </p>
 
                     <p className="ntf-empty__text">
@@ -1995,7 +1995,7 @@ const Notifications = () => {
                               <button
                                 type="button"
                                 title="Edit"
-                                aria-label="Edit scheduled notification"
+                                aria-label="Edit Scheduled Notification"
                                 onClick={() =>
                                   openEdit(item)
                                 }
@@ -2007,7 +2007,7 @@ const Notifications = () => {
                               <button
                                 type="button"
                                 title="Cancel"
-                                aria-label="Cancel scheduled notification"
+                                aria-label="Cancel Scheduled Notification"
                                 onClick={() =>
                                   handleCancel(item)
                                 }
@@ -2110,11 +2110,11 @@ const Notifications = () => {
             <div className="ntf-drawer__head">
               <div>
                 <h2 className="ntf-drawer__title">
-                  Notification details
+                  Notification Details
                 </h2>
 
                 <p className="ntf-drawer__sub">
-                  Complete notification information
+                  Complete Notification Information
                 </p>
               </div>
 
@@ -2180,7 +2180,7 @@ const Notifications = () => {
 
                     <div className="ntf-detail-box">
                       <p className="ntf-detail-box__label">
-                        Sent to
+                        Sent To
                       </p>
 
                       <p className="ntf-detail-box__value">
@@ -2226,7 +2226,7 @@ const Notifications = () => {
                   <div className="ntf-detail-block">
                     <h3 className="ntf-detail-block__title">
                       <Radio size={16} />
-                      Delivery statistics
+                      Delivery Statistics
                     </h3>
 
                     <div className="ntf-detail-stats">
@@ -2239,28 +2239,28 @@ const Notifications = () => {
                           tone: "blue",
                         },
                         {
-                          label: "Inbox delivered",
+                          label: "Inbox Delivered",
                           value:
                             selectedNotification.stats?.inboxDelivered,
                           icon: Inbox,
                           tone: "green",
                         },
                         {
-                          label: "Push users",
+                          label: "Push Users",
                           value:
                             selectedNotification.stats?.pushUsers,
                           icon: Smartphone,
                           tone: "violet",
                         },
                         {
-                          label: "Push success",
+                          label: "Push Success",
                           value:
                             selectedNotification.stats?.pushSuccess,
                           icon: CheckCircle2,
                           tone: "green",
                         },
                         {
-                          label: "Push failed",
+                          label: "Push Failed",
                           value:
                             selectedNotification.stats?.pushFailed,
                           icon: AlertCircle,
@@ -2301,7 +2301,7 @@ const Notifications = () => {
                     <div className="ntf-error-box">
                       <div className="ntf-error-box__title">
                         <AlertCircle size={17} />
-                        Last error
+                        Last Error
                       </div>
 
                       <p className="ntf-error-box__text">
@@ -2345,12 +2345,12 @@ const Notifications = () => {
                             selectedNotification.createdAt,
                         },
                         {
-                          label: "Scheduled for",
+                          label: "Scheduled For",
                           value:
                             selectedNotification.scheduledAt,
                         },
                         {
-                          label: "Sending started",
+                          label: "Sending Started",
                           value:
                             selectedNotification.sendStartedAt,
                         },
@@ -2365,7 +2365,7 @@ const Notifications = () => {
                             selectedNotification.cancelledAt,
                         },
                         {
-                          label: "Last updated",
+                          label: "Last Updated",
                           value:
                             selectedNotification.updatedAt,
                         },
@@ -2410,7 +2410,7 @@ const Notifications = () => {
                   className="ntf-btn ntf-btn--primary ntf-btn--flex"
                 >
                   <Pencil size={16} />
-                  Edit notification
+                  Edit Notification
                 </button>
 
                 <button
@@ -2437,7 +2437,7 @@ const Notifications = () => {
             <div className="ntf-modal__head">
               <div>
                 <h2 className="ntf-modal__title">
-                  Edit notification
+                  Edit Notification
                 </h2>
 
                 <p className="ntf-modal__sub">
@@ -2504,7 +2504,7 @@ const Notifications = () => {
 
               <div className="ntf-field">
                 <label className="ntf-label">
-                  Scheduled date and time
+                  Scheduled Date and Time
                 </label>
 
                 <input
@@ -2557,7 +2557,7 @@ const Notifications = () => {
                   ) : (
                     <>
                       <CheckCircle2 size={16} />
-                      Save changes
+                      Save Changes
                     </>
                   )}
                 </button>

@@ -598,10 +598,10 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
 
       toast.success(
         isDirect
-          ? "Direct request sent to caregiver."
+          ? "Direct Request Sent To Caregiver."
           : count
             ? `Broadcast sent to ${count} caregiver(s).`
-            : response?.message || "Broadcast created."
+            : response?.message || "Broadcast Sent Successfully."
       );
 
       onClose();
@@ -682,7 +682,7 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
                 onChange={(e) => setProviderId(e.target.value)}
                 style={inputStyle}
               >
-                <option value="">Select caregiver</option>
+                <option value="">Select Care Giver</option>
                 {caregivers.map((c) => (
                   <option key={c._id} value={c._id}>
                     {`${c.firstName || ""} ${c.lastName || ""}`.trim() || c.name || c.email}
@@ -739,7 +739,7 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
                     <span style={{ color: "#475569", fontSize: 13, whiteSpace: "nowrap" }}>
                       {serviceMinutes > 0
                         ? `${(serviceMinutes / 60).toFixed(2)} hrs`
-                        : "Set service time"}
+                        : "Set Service Time"}
                     </span>
                   </div>
 
@@ -835,7 +835,7 @@ const CreateBroadcastModal: React.FC<Props> = ({ requester, requesterId, fullNam
           <div style={gridStyle}>
             <Field label="Time Zone *">
               <select name="timeZone" value={form.timeZone} onChange={handleChange} required style={inputStyle}>
-                <option value="">Select time zone</option>
+                <option value="">Select Time Zone</option>
                 {US_TIME_ZONES.map((zone) => (
                   <option key={zone.value} value={zone.value}>
                     {zone.label}

@@ -446,7 +446,7 @@ const PaymentReceiptDetails: React.FC = () => {
             style={{ marginTop: "24px" }}
           >
             <ArrowLeft size={17} />
-            Back to Receipts
+            Back To Receipts
           </button>
         </div>
       </div>
@@ -606,7 +606,7 @@ const PaymentReceiptDetails: React.FC = () => {
               <SectionHeader
                 icon={CreditCard}
                 title="Transaction Information"
-                subtitle="Payment gateway and transaction reference details"
+                subtitle="Payment Gateway and Transaction Reference Details"
               />
 
               <div className="payment-detail-grid">
@@ -649,7 +649,7 @@ const PaymentReceiptDetails: React.FC = () => {
               <SectionHeader
                 icon={UserRound}
                 title="Requester Information"
-                subtitle="Details of the customer associated with this payment"
+                subtitle="Details Of The Customer Associated With This Payment"
               />
 
               <div className="payment-profile-strip">
@@ -701,7 +701,7 @@ const PaymentReceiptDetails: React.FC = () => {
               <SectionHeader
                 icon={BriefcaseBusiness}
                 title="Booking / Service Information"
-                subtitle="Service booking and assigned provider details"
+                subtitle="Service Booking and Assigned Provider Details"
               />
 
               <div className="payment-service-highlight">
@@ -759,7 +759,7 @@ const PaymentReceiptDetails: React.FC = () => {
               <hr className="payment-divider" />
 
               <h4 className="payment-subsection-title">
-                Assigned Care giver
+                Assigned Care Giver
               </h4>
 
               <div className="payment-profile-strip">
@@ -770,7 +770,7 @@ const PaymentReceiptDetails: React.FC = () => {
                 <div className="payment-profile-info">
                   <h4>{providerName}</h4>
 
-                  <p>Service  Care giver</p>
+                  <p>Service  Care Giver</p>
                 </div>
               </div>
 
@@ -799,7 +799,7 @@ const PaymentReceiptDetails: React.FC = () => {
                   Payment Summary
                 </h3>
 
-                <p>Complete payment breakdown</p>
+                <p>Complete Payment Breakdown</p>
               </div>
 
               <div className="payment-side-summary-body">
@@ -859,7 +859,7 @@ const PaymentReceiptDetails: React.FC = () => {
                     <div>
                       <h3>Receipt Document</h3>
 
-                      <p>External receipt document</p>
+                      <p>External Receipt Document</p>
                     </div>
                   </div>
 
