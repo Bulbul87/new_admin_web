@@ -171,7 +171,7 @@ const FirstStartTimePicker: React.FC<{
     const nextMinutes = hour24 * 60 + Number(next.minute);
 
     if (nextMinutes < 9 * 60) {
-      toast.error("First service cannot start before 9:00 AM.");
+      toast.error("First Service Cannot Start Before 9:00 AM.");
       return;
     }
 
@@ -193,7 +193,7 @@ const FirstStartTimePicker: React.FC<{
       }}
     >
       <select
-        aria-label="Start hour"
+        aria-label="Start Hour"
         value={parts.hour}
         style={pickerStyle}
         onChange={(e) => update("hour", e.target.value)}
@@ -208,7 +208,7 @@ const FirstStartTimePicker: React.FC<{
       </select>
 
       <select
-        aria-label="Start minute"
+        aria-label="Start Minute"
         value={parts.minute}
         style={pickerStyle}
         onChange={(e) => update("minute", e.target.value)}
@@ -456,7 +456,7 @@ const CareNeedsField: React.FC<{
     );
 
     return (
-      <Field label={`${field.label}: ${value} miles`}>
+      <Field label={`${field.label}: ${value} Miles`}>
         <input
           type="range"
           min={min}
@@ -474,8 +474,8 @@ const CareNeedsField: React.FC<{
             fontSize: 12,
           }}
         >
-          <span>{min} miles</span>
-          <span>{max} miles</span>
+          <span>{min} Miles</span>
+          <span>{max} Miles</span>
         </div>
       </Field>
     );
@@ -613,7 +613,7 @@ const CreateBroadcastModal: React.FC<Props> = ({
     const minutePart = Number(value.split(":")[1] || 0);
 
     if (timeToMinutes(value) < 9 * 60) {
-      toast.error("First service cannot start before 9:00 AM.");
+      toast.error("First Service Cannot Start Before 9:00 AM.");
       return;
     }
 
