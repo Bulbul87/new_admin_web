@@ -1,3 +1,4 @@
+
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
   "https://api.senioramerica.us/api";
@@ -38,6 +39,9 @@ export interface ReceiptBooking {
   startDate?: string;
   scheduledDate?: string;
   status?: string;
+  isMultiDaySeries?: boolean;
+  repeatDaily?: boolean;
+  [key: string]: unknown;
 }
 
 export interface PaymentReceipt {
@@ -66,25 +70,21 @@ export interface PaymentReceipt {
   [key: string]: unknown;
 }
 
-
 export interface CaregiverPayoutReceipt {
   _id: string;
   sourceType: "booking" | "visit" | "tip";
   payoutType: string;
-
   caregiver: {
     _id: string | null;
     name: string | null;
     email: string | null;
     phone: string | null;
   };
-
   booking: {
     _id: string | null;
     publicServiceId: string | null;
     serviceName: string | null;
   };
-
   amount: number;
   status: string;
   paymentMethod: string | null;
@@ -105,7 +105,6 @@ export interface CaregiverPayoutListResponse {
     hasPrevPage: boolean;
   };
 }
-
 
 export interface ReceiptFilters {
   page?: number;
@@ -197,13 +196,8 @@ function extractListResponse(
       payments.length
   );
 
-  const limit = Number(
-    paginationData?.limit ?? requestedLimit
-  );
-
-  const page = Number(
-    paginationData?.page ?? requestedPage
-  );
+  const limit = Number(paginationData?.limit ?? requestedLimit);
+  const page = Number(paginationData?.page ?? requestedPage);
 
   const totalPages = Number(
     paginationData?.totalPages ??
@@ -216,44 +210,59 @@ function extractListResponse(
       page,
       limit,
       total,
-      totalPages,
+      totalPages: Math.max(totalPages, 1),
     },
   };
+}
+
+function buildReceiptParams(filters: ReceiptFilters = {}) {
+  const page = filters.page ?? 1;
+  const limit = filters.limit ?? 20;
+  const params = new URLSearchParams();
+
+  params.set("page", String(page));
+  params.set("limit", String(limit));
+
+  if (filters.status && filters.status !== "all") {
+    params.set("status", filters.status);
+  }
+
+  if (filters.search?.trim()) {
+    params.set("search", filters.search.trim());
+  }
+
+  if (filters.startDate) {
+    params.set("startDate", filters.startDate);
+  }
+
+  if (filters.endDate) {
+    params.set("endDate", filters.endDate);
+  }
+
+  return { page, limit, params };
 }
 
 export const paymentReceiptService = {
   async getReceipts(
     filters: ReceiptFilters = {}
   ): Promise<ReceiptListResponse> {
-    const page = filters.page ?? 1;
-    const limit = filters.limit ?? 20;
-
-    const params = new URLSearchParams();
-
-    params.set("page", String(page));
-    params.set("limit", String(limit));
-
-    if (filters.status && filters.status !== "all") {
-      params.set("status", filters.status);
-    }
-
-    if (filters.search?.trim()) {
-      params.set("search", filters.search.trim());
-    }
-
-    if (filters.startDate) {
-      params.set("startDate", filters.startDate);
-    }
-
-    if (filters.endDate) {
-      params.set("endDate", filters.endDate);
-    }
+    const { page, limit, params } = buildReceiptParams(filters);
 
     const response = await apiRequest<any>(
       `/payments/admin/receipts?${params.toString()}`
     );
 
     return extractListResponse(response, page, limit);
+  },
+
+  // Payments currently authorized / on hold
+  async getPaymentsOnHold(
+    filters: Omit<ReceiptFilters, "status"> = {}
+  ): Promise<ReceiptListResponse> {
+    return this.getReceipts({
+      ...filters,
+      status: "authorized",
+    });
   },
 
   async getReceiptDetails(
@@ -273,52 +282,83 @@ export const paymentReceiptService = {
     return receipt as PaymentReceipt;
   },
 
+  async getCaregiverPayoutReceipts(
+    filters: ReceiptFilters = {}
+  ): Promise<CaregiverPayoutListResponse> {
+    const { page, limit, params } = buildReceiptParams(filters);
 
-async getCaregiverPayoutReceipts(
-  filters: ReceiptFilters = {}
-): Promise<CaregiverPayoutListResponse> {
-  const page = filters.page ?? 1;
-  const limit = filters.limit ?? 20;
+    const response = await apiRequest<any>(
+      `/payments/admin/caregiver-payout-receipts?${params.toString()}`
+    );
 
-  const params = new URLSearchParams();
+    const root = response?.data ?? response;
 
-  params.set("page", String(page));
-  params.set("limit", String(limit));
+    return {
+      receipts: Array.isArray(root?.receipts)
+        ? root.receipts
+        : [],
+      pagination: {
+        currentPage: Number(root?.pagination?.currentPage ?? page),
+        totalPages: Number(root?.pagination?.totalPages ?? 1),
+        totalReceipts: Number(root?.pagination?.totalReceipts ?? 0),
+        limit: Number(root?.pagination?.limit ?? limit),
+        hasNextPage: Boolean(root?.pagination?.hasNextPage),
+        hasPrevPage: Boolean(root?.pagination?.hasPrevPage),
+      },
+    };
+  },
 
-  if (filters.search?.trim()) {
-    params.set("search", filters.search.trim());
-  }
+  // Full refund to requester and close booking
+  async refundBooking(
+    bookingId: string,
+    reason: string
+  ): Promise<any> {
+    if (!bookingId) {
+      throw new Error("Booking ID is missing.");
+    }
 
-  if (filters.startDate) {
-    params.set("startDate", filters.startDate);
-  }
+    if (!reason.trim()) {
+      throw new Error("Please enter a refund reason.");
+    }
 
-  if (filters.endDate) {
-    params.set("endDate", filters.endDate);
-  }
+    return apiRequest<any>(
+      `/admin/bookings/${encodeURIComponent(bookingId)}/close`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          reason: reason.trim(),
+        }),
+      }
+    );
+  },
 
-  const response = await apiRequest<any>(
-    `/payments/admin/caregiver-payout-receipts?${params.toString()}`
-  );
+  // Mark booking / individual weekly visit as completed
+  async sendPaymentToCaregiver(
+    bookingId: string,
+    visitId?: string
+  ): Promise<any> {
+    if (!bookingId) {
+      throw new Error("Booking ID is missing.");
+    }
 
-  const root = response?.data ?? response;
+    const body: {
+      status: "completed";
+      visitId?: string;
+    } = {
+      status: "completed",
+    };
 
-  return {
-    receipts: Array.isArray(root?.receipts)
-      ? root.receipts
-      : [],
+    if (visitId?.trim()) {
+      body.visitId = visitId.trim();
+    }
 
-    pagination: {
-      currentPage: Number(root?.pagination?.currentPage ?? page),
-      totalPages: Number(root?.pagination?.totalPages ?? 1),
-      totalReceipts: Number(root?.pagination?.totalReceipts ?? 0),
-      limit: Number(root?.pagination?.limit ?? limit),
-      hasNextPage: Boolean(root?.pagination?.hasNextPage),
-      hasPrevPage: Boolean(root?.pagination?.hasPrevPage),
-    },
-  };
-},
-
+    return apiRequest<any>(
+      `/bookings/${encodeURIComponent(bookingId)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }
+    );
+  },
 };
-
 
