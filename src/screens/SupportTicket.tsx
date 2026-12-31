@@ -1011,7 +1011,7 @@ const SupportTicket: React.FC = () => {
       ? "linear-gradient(135deg, #14344A, #245675)"
       : "#ffffff",
     color: isActive ? "#ffffff" : "#14344A",
-    padding: "14px 60px",
+    padding: "14px 50px",
    
     fontSize: 16,
     fontWeight: 700,
