@@ -10,30 +10,113 @@ import {
   Paperclip,
   Ticket,
 } from "lucide-react";
+
 import {
   getAllSupportTickets,
   getSupportTicketById,
   replyToSupportTicket,
   type SupportTicket as SupportTicketType,
 } from "../service/supportTickets";
+
 import "../css/support.css";
+
 import {
   MdOutlineAirplaneTicket,
   MdOutlineCheckCircle,
   MdOutlinePendingActions,
 } from "react-icons/md";
+
 import { toast } from "react-toastify";
 
+// ======================================================
+// TYPES
+// ======================================================
+
 type TicketRole = "requestor" | "provider";
+
+type TicketCategoryTab =
+  | "supportHelp"
+  | "askForHelp";
+
+// ======================================================
+// PAGINATION CONFIG
+// ======================================================
+
+const PAGE_SIZE = 20;
+
+// ======================================================
+// CATEGORY ARRAYS
+// ======================================================
+
+const SUPPORT_HELP_CATEGORIES = [
+  "Billing",
+  "Technical issue",
+  "Service Feedback",
+  "General Inquiry",
+  "Other",
+];
+
+const ASK_FOR_HELP_CATEGORIES = [
+  "Client Requested Cancellation Off-App",
+  "Transportation & Distance Issues",
+  "Service Requirement Mismatch",
+  "Health & Safety / Illness",
+  "Abusive or Inappropriate Behavior / Safety Violation",
+  "Incident / Injury Report",
+];
+
+// ======================================================
+// API ORIGIN
+// ======================================================
 
 const API_ORIGIN = (
   import.meta.env.VITE_API_BASE_URL ||
   "https://api.senioramerica.us/api"
 ).replace(/\/api\/?$/, "");
 
+// ======================================================
+// CATEGORY MATCHING
+// ======================================================
+
+const normalizeCategory = (category: any): string => {
+  return String(category || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+};
+
+const getTicketCategoryGroup = (
+  category: any
+): TicketCategoryTab | null => {
+  const normalizedCategory =
+    normalizeCategory(category);
+
+  const isSupportHelp = SUPPORT_HELP_CATEGORIES.some(
+    (item) =>
+      normalizeCategory(item) === normalizedCategory
+  );
+
+  if (isSupportHelp) return "supportHelp";
+
+  const isAskForHelp = ASK_FOR_HELP_CATEGORIES.some(
+    (item) =>
+      normalizeCategory(item) === normalizedCategory
+  );
+
+  if (isAskForHelp) return "askForHelp";
+
+  return null;
+};
+
+// ======================================================
+// ATTACHMENT HELPERS
+// ======================================================
+
 const getAttachmentUrl = (path: string) => {
   if (/^(https?:)?\/\//i.test(path)) {
-    return path.startsWith("//") ? `https:${path}` : path;
+    return path.startsWith("//")
+      ? `https:${path}`
+      : path;
   }
 
   return new URL(
@@ -65,7 +148,8 @@ const getAttachmentInfo = (attachment: any) => {
       attachment?.filename ||
       attachment?.name ||
       decodeURIComponent(
-        url.split("?")[0].split("/").pop() || "Attachment"
+        url.split("?")[0].split("/").pop() ||
+          "Attachment"
       );
   } catch {
     filename =
@@ -81,35 +165,60 @@ const getAttachmentInfo = (attachment: any) => {
     attachment?.contentType ||
     "";
 
-  const extension = filename.split(".").pop()?.toLowerCase() || "";
+  const extension =
+    filename.split(".").pop()?.toLowerCase() || "";
 
   let type = "file";
 
   if (
     mime.startsWith("image/") ||
-    ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "avif"].includes(extension)
+    [
+      "jpg",
+      "jpeg",
+      "png",
+      "gif",
+      "webp",
+      "bmp",
+      "svg",
+      "avif",
+    ].includes(extension)
   ) {
     type = "image";
   } else if (
     mime.startsWith("video/") ||
-    ["mp4", "webm", "mov", "m4v", "ogg"].includes(extension)
+    ["mp4", "webm", "mov", "m4v", "ogg"].includes(
+      extension
+    )
   ) {
     type = "video";
   } else if (
     mime.startsWith("audio/") ||
-    ["mp3", "wav", "ogg", "m4a", "aac"].includes(extension)
+    ["mp3", "wav", "ogg", "m4a", "aac"].includes(
+      extension
+    )
   ) {
     type = "audio";
-  } else if (mime === "application/pdf" || extension === "pdf") {
+  } else if (
+    mime === "application/pdf" ||
+    extension === "pdf"
+  ) {
     type = "pdf";
   }
 
-  return { url, filename, type };
+  return {
+    url,
+    filename,
+    type,
+  };
 };
 
-const AttachmentList: React.FC<{ attachments: any }> = ({
-  attachments,
-}) => {
+// ======================================================
+// ATTACHMENT LIST
+// ======================================================
+
+const AttachmentList: React.FC<{
+  attachments: any;
+}> = ({ attachments }) => {
   const items = Array.isArray(attachments)
     ? attachments
     : attachments
@@ -119,10 +228,10 @@ const AttachmentList: React.FC<{ attachments: any }> = ({
   const validItems = items
     .map(getAttachmentInfo)
     .filter(Boolean) as {
-      url: string;
-      filename: string;
-      type: string;
-    }[];
+    url: string;
+    filename: string;
+    type: string;
+  }[];
 
   if (!validItems.length) return null;
 
@@ -304,7 +413,8 @@ const AttachmentList: React.FC<{ attachments: any }> = ({
                 color: "#64748b",
               }}
             >
-              Document / File attachment. Click the open or download icon to access it.
+              Document / File attachment. Click the
+              open or download icon to access it.
             </div>
           )}
         </div>
@@ -313,17 +423,32 @@ const AttachmentList: React.FC<{ attachments: any }> = ({
   );
 };
 
+
+
+// ======================================================
+// MAIN COMPONENT
+// ======================================================
+
 const SupportTicket: React.FC = () => {
-  const [tickets, setTickets] = useState<SupportTicketType[]>([]);
+  const [tickets, setTickets] = useState<
+    SupportTicketType[]
+  >([]);
+
   const [selectedTicket, setSelectedTicket] =
     useState<SupportTicketType | null>(null);
 
   const [activeRole, setActiveRole] =
     useState<TicketRole>("requestor");
 
+  const [activeCategoryTab, setActiveCategoryTab] =
+    useState<TicketCategoryTab>("supportHelp");
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
+
+  // PAGINATION STATE
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -332,9 +457,9 @@ const SupportTicket: React.FC = () => {
   const [replyMessage, setReplyMessage] = useState("");
   const [error, setError] = useState("");
 
-  // ==============================
+  // ======================================================
   // HELPERS
-  // ==============================
+  // ======================================================
 
   const getRaisedByRole = (ticket: any): string => {
     return String(ticket?.raisedByRole || "")
@@ -356,11 +481,15 @@ const SupportTicket: React.FC = () => {
     const role = getRaisedByRole(ticket);
 
     if (role === "provider") {
-      return user?.providerInfo?.publicProviderId || "-";
+      return (
+        user?.providerInfo?.publicProviderId || "-"
+      );
     }
 
     if (role === "requestor") {
-      return user?.requestorInfo?.publicRequesterId || "-";
+      return (
+        user?.requestorInfo?.publicRequesterId || "-"
+      );
     }
 
     return "-";
@@ -382,17 +511,18 @@ const SupportTicket: React.FC = () => {
       .filter(Boolean)
       .join(" ");
 
-    return fullName || user?.name || user?.email || "Unknown User";
+    return (
+      fullName ||
+      user?.name ||
+      user?.email ||
+      "Unknown User"
+    );
   };
 
   const getUserEmail = (ticket: any) => {
     const user = getTicketUser(ticket);
 
-    return (
-      user?.email ||
-      ticket?.email ||
-      "No email"
-    );
+    return user?.email || ticket?.email || "No email";
   };
 
   const getSubject = (ticket: any) => {
@@ -413,7 +543,9 @@ const SupportTicket: React.FC = () => {
   };
 
   const getPriority = (ticket: any) => {
-    return String(ticket?.priority || "medium").toLowerCase();
+    return String(
+      ticket?.priority || "medium"
+    ).toLowerCase();
   };
 
   const formatDate = (date?: string) => {
@@ -445,9 +577,26 @@ const SupportTicket: React.FC = () => {
     return name.substring(0, 2).toUpperCase();
   };
 
-  // ==============================
+  // ======================================================
+  // PAGINATION BUTTON STYLE
+  // ======================================================
+
+  const paginationButtonStyle = (
+    disabled: boolean
+  ): React.CSSProperties => ({
+    border: "1px solid #dce5ec",
+    background: disabled ? "#f1f5f9" : "#ffffff",
+    color: disabled ? "#94a3b8" : "#14344A",
+    padding: "8px 12px",
+    borderRadius: 7,
+    fontSize: 12,
+    fontWeight: 600,
+    cursor: disabled ? "not-allowed" : "pointer",
+  });
+
+  // ======================================================
   // LOAD ALL TICKETS
-  // ==============================
+  // ======================================================
 
   const loadTickets = async () => {
     try {
@@ -464,7 +613,9 @@ const SupportTicket: React.FC = () => {
         ticketList = (data as any).tickets;
       } else if (Array.isArray((data as any)?.data)) {
         ticketList = (data as any).data;
-      } else if (Array.isArray((data as any)?.data?.tickets)) {
+      } else if (
+        Array.isArray((data as any)?.data?.tickets)
+      ) {
         ticketList = (data as any).data.tickets;
       }
 
@@ -473,10 +624,10 @@ const SupportTicket: React.FC = () => {
 
       setTickets(ticketList);
 
-      // Keep selected ticket synchronized after refresh.
       if (selectedTicket?._id) {
         const updatedSelected = ticketList.find(
-          (ticket: any) => ticket?._id === selectedTicket._id
+          (ticket: any) =>
+            ticket?._id === selectedTicket._id
         );
 
         if (updatedSelected) {
@@ -488,7 +639,10 @@ const SupportTicket: React.FC = () => {
         }
       }
     } catch (err: any) {
-      console.error("Failed to load support tickets:", err);
+      console.error(
+        "Failed to load support tickets:",
+        err
+      );
 
       toast.error(
         err?.response?.data?.message ||
@@ -505,25 +659,53 @@ const SupportTicket: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ==============================
+  // Reset page when search or filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter, priorityFilter]);
+
+  // ======================================================
   // ROLE TAB CHANGE
-  // ==============================
+  // ======================================================
 
   const handleRoleChange = (role: TicketRole) => {
     setActiveRole(role);
+    setActiveCategoryTab("supportHelp");
+
     setSelectedTicket(null);
     setReplyMessage("");
     setError("");
     setSearch("");
     setStatusFilter("all");
     setPriorityFilter("all");
+    setCurrentPage(1);
   };
 
-  // ==============================
-  // OPEN TICKET DETAILS
-  // ==============================
+  // ======================================================
+  // CATEGORY TAB CHANGE
+  // ======================================================
 
-  const handleTicketClick = async (ticket: SupportTicketType) => {
+  const handleCategoryChange = (
+    category: TicketCategoryTab
+  ) => {
+    setActiveCategoryTab(category);
+
+    setSelectedTicket(null);
+    setReplyMessage("");
+    setError("");
+    setSearch("");
+    setStatusFilter("all");
+    setPriorityFilter("all");
+    setCurrentPage(1);
+  };
+
+  // ======================================================
+  // OPEN TICKET DETAILS
+  // ======================================================
+
+  const handleTicketClick = async (
+    ticket: SupportTicketType
+  ) => {
     try {
       setDetailLoading(true);
       setError("");
@@ -531,22 +713,28 @@ const SupportTicket: React.FC = () => {
 
       setSelectedTicket(ticket);
 
-      const id = ticket._id || (ticket as any).ticketId;
+      const id =
+        ticket._id || (ticket as any).ticketId;
 
       if (!id) {
         setError("Ticket ID is missing.");
         return;
       }
 
-      const data = await getSupportTicketById(String(id));
+      const data: any = await getSupportTicketById(
+        String(id)
+      );
 
-      // Preserve role/list fields if detail API omits them.
       setSelectedTicket({
         ...ticket,
         ...data,
-        user: (data as any)?.user || (ticket as any)?.user,
+        user: data?.user || (ticket as any)?.user,
+        requester:
+          data?.requester || (ticket as any)?.requester,
+        provider:
+          data?.provider || (ticket as any)?.provider,
         raisedByRole:
-          (data as any)?.raisedByRole ||
+          data?.raisedByRole ||
           (ticket as any)?.raisedByRole,
       } as SupportTicketType);
     } catch (err: any) {
@@ -562,9 +750,9 @@ const SupportTicket: React.FC = () => {
     }
   };
 
-  // ==============================
+  // ======================================================
   // SEND REPLY
-  // ==============================
+  // ======================================================
 
   const handleSendReply = async () => {
     if (!selectedTicket?._id) return;
@@ -584,18 +772,19 @@ const SupportTicket: React.FC = () => {
 
       setReplyMessage("");
 
-      const updatedTicket = await getSupportTicketById(
-        selectedTicket._id
-      );
+      const updatedTicket: any =
+        await getSupportTicketById(
+          selectedTicket._id
+        );
 
       setSelectedTicket((previous) => ({
         ...(previous as any),
-        ...(updatedTicket as any),
+        ...updatedTicket,
         user:
-          (updatedTicket as any)?.user ||
+          updatedTicket?.user ||
           (previous as any)?.user,
         raisedByRole:
-          (updatedTicket as any)?.raisedByRole ||
+          updatedTicket?.raisedByRole ||
           (previous as any)?.raisedByRole,
       } as SupportTicketType));
 
@@ -615,24 +804,75 @@ const SupportTicket: React.FC = () => {
     }
   };
 
-  // ==============================
+  // ======================================================
+  // ROLE TICKETS
+  // ======================================================
+
+  const roleTickets = useMemo(() => {
+    return tickets.filter(
+      (ticket) =>
+        getRaisedByRole(ticket) === activeRole
+    );
+  }, [tickets, activeRole]);
+
+  // ======================================================
+  // CATEGORY COUNTS
+  // ======================================================
+
+  const supportHelpCount = roleTickets.filter(
+    (ticket) =>
+      getTicketCategoryGroup(
+        (ticket as any).category
+      ) === "supportHelp"
+  ).length;
+
+  const askForHelpCount = roleTickets.filter(
+    (ticket) =>
+      getTicketCategoryGroup(
+        (ticket as any).category
+      ) === "askForHelp"
+  ).length;
+
+  // ======================================================
+  // CATEGORY TICKETS
+  // ======================================================
+
+  const categoryTickets = useMemo(() => {
+    return roleTickets.filter(
+      (ticket) =>
+        getTicketCategoryGroup(
+          (ticket as any).category
+        ) === activeCategoryTab
+    );
+  }, [roleTickets, activeCategoryTab]);
+
+  // ======================================================
   // FILTER TICKETS
-  // ==============================
+  // ======================================================
 
   const filteredTickets = useMemo(() => {
-    return tickets.filter((ticket) => {
-      const searchText = search.toLowerCase().trim();
-
-      const matchesRole =
-        getRaisedByRole(ticket) === activeRole;
+    return categoryTickets.filter((ticket) => {
+      const searchText = search
+        .toLowerCase()
+        .trim();
 
       const matchesSearch =
         !searchText ||
-        getSubject(ticket).toLowerCase().includes(searchText) ||
-        getUserName(ticket).toLowerCase().includes(searchText) ||
-        getUserEmail(ticket).toLowerCase().includes(searchText) ||
-        getPublicId(ticket).toLowerCase().includes(searchText) ||
-        String(ticket?._id || "").toLowerCase().includes(searchText) ||
+        getSubject(ticket)
+          .toLowerCase()
+          .includes(searchText) ||
+        getUserName(ticket)
+          .toLowerCase()
+          .includes(searchText) ||
+        getUserEmail(ticket)
+          .toLowerCase()
+          .includes(searchText) ||
+        getPublicId(ticket)
+          .toLowerCase()
+          .includes(searchText) ||
+        String(ticket?._id || "")
+          .toLowerCase()
+          .includes(searchText) ||
         String((ticket as any)?.ticketId || "")
           .toLowerCase()
           .includes(searchText) ||
@@ -649,64 +889,147 @@ const SupportTicket: React.FC = () => {
         getPriority(ticket) === priorityFilter;
 
       return (
-        matchesRole &&
         matchesSearch &&
         matchesStatus &&
         matchesPriority
       );
     });
   }, [
-    tickets,
+    categoryTickets,
     search,
     statusFilter,
     priorityFilter,
-    activeRole,
   ]);
 
-  // ==============================
-  // ROLE-WISE STATS
-  // ==============================
+  // ======================================================
+  // PAGINATION CALCULATION
+  // ======================================================
 
-  const stats = useMemo(() => {
-    const roleTickets = tickets.filter(
-      (ticket) => getRaisedByRole(ticket) === activeRole
+  const totalPages = Math.ceil(
+    filteredTickets.length / PAGE_SIZE
+  );
+
+  const paginatedTickets = useMemo(() => {
+    const startIndex =
+      (currentPage - 1) * PAGE_SIZE;
+
+    return filteredTickets.slice(
+      startIndex,
+      startIndex + PAGE_SIZE
     );
+  }, [filteredTickets, currentPage]);
 
-    const total = roleTickets.length;
+  const startRecord =
+    filteredTickets.length === 0
+      ? 0
+      : (currentPage - 1) * PAGE_SIZE + 1;
 
-    const open = roleTickets.filter(
-      (ticket) => getStatus(ticket) === "open"
-    ).length;
+  const endRecord = Math.min(
+    currentPage * PAGE_SIZE,
+    filteredTickets.length
+  );
 
-    const pending = roleTickets.filter(
-      (ticket) => getStatus(ticket) === "pending"
-    ).length;
+  const goToPage = (page: number) => {
+    if (page < 1 || page > totalPages) return;
 
-    const resolved = roleTickets.filter(
-      (ticket) =>
-        getStatus(ticket) === "resolved" ||
-        getStatus(ticket) === "closed"
-    ).length;
+    setCurrentPage(page);
+  };
 
-    return {
-      total,
-      open,
-      pending,
-      resolved,
-    };
-  }, [tickets, activeRole]);
+  // Keep current page valid after list changes
+  useEffect(() => {
+    if (totalPages === 0) {
+      if (currentPage !== 1) setCurrentPage(1);
+      return;
+    }
+
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  // ======================================================
+  // CATEGORY-WISE STATS
+  // ======================================================
+
+ const stats = useMemo(() => {
+  const total = categoryTickets.length;
+
+  const open = categoryTickets.filter(
+    (ticket) => getStatus(ticket) === "open"
+  ).length;
+
+  const pending = categoryTickets.filter(
+    (ticket) => getStatus(ticket) === "pending"
+  ).length;
+
+  const inProgress = categoryTickets.filter(
+    (ticket) => getStatus(ticket) === "in_progress"
+  ).length;
+
+  const resolved = categoryTickets.filter(
+    (ticket) =>
+      getStatus(ticket) === "resolved" ||
+      getStatus(ticket) === "closed"
+  ).length;
+
+  const other =
+    total - open - pending - inProgress - resolved;
+
+  return {
+    total,
+    open,
+    pending,
+    inProgress,
+    resolved,
+    other,
+  };
+}, [categoryTickets]);
+
+  // ======================================================
+  // ROLE COUNTS
+  // ======================================================
 
   const requesterCount = tickets.filter(
-    (ticket) => getRaisedByRole(ticket) === "requestor"
+    (ticket) =>
+      getRaisedByRole(ticket) === "requestor"
   ).length;
 
   const providerCount = tickets.filter(
-    (ticket) => getRaisedByRole(ticket) === "provider"
+    (ticket) =>
+      getRaisedByRole(ticket) === "provider"
   ).length;
 
-  // ==============================
+  // ======================================================
+  // CATEGORY TAB STYLES
+  // ======================================================
+
+  const categoryTabStyle = (
+    isActive: boolean
+  ): React.CSSProperties => ({
+    border: isActive ? "none" : "1px solid #dce5ec",
+    background: isActive
+      ? "linear-gradient(135deg, #14344A, #245675)"
+      : "#ffffff",
+    color: isActive ? "#ffffff" : "#14344A",
+    padding: "14px 60px",
+   
+    fontSize: 16,
+    fontWeight: 700,
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    transition: "all 0.2s ease",
+    boxShadow: isActive
+      ? "0 4px 12px rgba(20,52,74,0.16)"
+      : "none",
+    whiteSpace: "nowrap",
+  });
+
+  // ======================================================
   // RENDER
-  // ==============================
+  // ======================================================
 
   return (
     <div className="support-page">
@@ -726,7 +1049,8 @@ const SupportTicket: React.FC = () => {
           onClick={loadTickets}
           style={{
             border: "none",
-            background: "linear-gradient(to right, #FFFF6D, #8FDAFA)",
+            background:
+              "linear-gradient(to right, #FFFF6D, #8FDAFA)",
             color: "#14344A",
             fontWeight: 700,
             padding: "14px 24px",
@@ -737,12 +1061,14 @@ const SupportTicket: React.FC = () => {
           }}
           disabled={loading}
         >
-          <span className={loading ? "spin" : ""}>↻</span>
+          <span className={loading ? "spin" : ""}>
+            ↻
+          </span>
           Refresh
         </button>
       </div>
 
-      {/* REQUESTER / PROVIDER TABS */}
+      {/* REQUESTER / CAREGIVER TABS */}
 
       <div className="support-role-tabs">
         <button
@@ -750,7 +1076,9 @@ const SupportTicket: React.FC = () => {
           className={`support-role-tab ${
             activeRole === "requestor" ? "active" : ""
           }`}
-          onClick={() => handleRoleChange("requestor")}
+          onClick={() =>
+            handleRoleChange("requestor")
+          }
         >
           <span>Requester Tickets</span>
           <strong>{requesterCount}</strong>
@@ -761,12 +1089,16 @@ const SupportTicket: React.FC = () => {
           className={`support-role-tab ${
             activeRole === "provider" ? "active" : ""
           }`}
-          onClick={() => handleRoleChange("provider")}
+          onClick={() =>
+            handleRoleChange("provider")
+          }
         >
           <span>Caregiver Tickets</span>
           <strong>{providerCount}</strong>
         </button>
       </div>
+
+    
 
       {/* STATS */}
 
@@ -787,7 +1119,10 @@ const SupportTicket: React.FC = () => {
         <div className="support-stat-card">
           <div className="stat-icon open-icon">
             <span>
-              <MdOutlineAirplaneTicket size={20} color="#14344A" />
+              <MdOutlineAirplaneTicket
+                size={20}
+                color="#14344A"
+              />
             </span>
           </div>
 
@@ -800,7 +1135,10 @@ const SupportTicket: React.FC = () => {
         <div className="support-stat-card">
           <div className="stat-icon pending-icon">
             <span>
-              <MdOutlinePendingActions size={20} color="#14344A" />
+              <MdOutlinePendingActions
+                size={20}
+                color="#14344A"
+              />
             </span>
           </div>
 
@@ -810,10 +1148,30 @@ const SupportTicket: React.FC = () => {
           </div>
         </div>
 
+       
+<div className="support-stat-card">
+  <div className="stat-icon pending-icon">
+    <span>
+      <MdOutlinePendingActions
+        size={20}
+        color="#14344A"
+      />
+    </span>
+  </div>
+
+  <div>
+    <span>In Progress</span>
+    <strong>{stats.inProgress}</strong>
+  </div>
+</div>
+
         <div className="support-stat-card">
           <div className="stat-icon resolved-icon">
             <span>
-              <MdOutlineCheckCircle size={20} color="#14344A" />
+              <MdOutlineCheckCircle
+                size={20}
+                color="#14344A"
+              />
             </span>
           </div>
 
@@ -822,6 +1180,8 @@ const SupportTicket: React.FC = () => {
             <strong>{stats.resolved}</strong>
           </div>
         </div>
+
+  
       </div>
 
       {/* ERROR */}
@@ -844,12 +1204,91 @@ const SupportTicket: React.FC = () => {
         {/* LEFT - TICKET LIST */}
 
         <div className="ticket-list-card">
+            {/* CATEGORY SUB TABS */}
+
+      <div
+        className="support-category-tabs"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          margin: "18px 8px 22px",
+          padding: 5,
+          background: "#f5f8fb",
+          borderRadius: 12,
+        }}
+      >
+        <button
+          type="button"
+          onClick={() =>
+            handleCategoryChange("supportHelp")
+          }
+          style={categoryTabStyle(
+            activeCategoryTab === "supportHelp"
+          )}
+        >
+          Support Help
+
+          <span
+            style={{
+              background:
+                activeCategoryTab === "supportHelp"
+                  ? "rgba(255,255,255,0.2)"
+                  : "#e8eef3",
+              color:
+                activeCategoryTab === "supportHelp"
+                  ? "#ffffff"
+                  : "#14344A",
+              borderRadius: 20,
+              padding: "3px 9px",
+              fontSize: 12,
+            }}
+          >
+            {supportHelpCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            handleCategoryChange("askForHelp")
+          }
+          style={categoryTabStyle(
+            activeCategoryTab === "askForHelp"
+          )}
+        >
+          Ask for Help
+
+          <span
+            style={{
+              background:
+                activeCategoryTab === "askForHelp"
+                  ? "rgba(255,255,255,0.2)"
+                  : "#e8eef3",
+              color:
+                activeCategoryTab === "askForHelp"
+                  ? "#ffffff"
+                  : "#14344A",
+              borderRadius: 20,
+              padding: "3px 9px",
+              fontSize: 12,
+            }}
+          >
+            {askForHelpCount}
+          </span>
+        </button>
+      </div>
+
           <div className="ticket-list-header">
+
             <div>
               <h2>
                 {activeRole === "requestor"
-                  ? "Requester Tickets"
-                  : "Caregiver Tickets"}
+                  ? "Requester"
+                  : "Caregiver"}{" "}
+                {activeCategoryTab === "supportHelp"
+                  ? "Support Help"
+                  : "Ask for Help"}
               </h2>
 
               <span>
@@ -868,11 +1307,15 @@ const SupportTicket: React.FC = () => {
                 type="text"
                 placeholder="Search tickets, name, public ID..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) =>
+                  setSearch(e.target.value)
+                }
               />
 
               {search && (
-                <button onClick={() => setSearch("")}>
+                <button
+                  onClick={() => setSearch("")}
+                >
                   ×
                 </button>
               )}
@@ -880,7 +1323,9 @@ const SupportTicket: React.FC = () => {
 
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) =>
+                setStatusFilter(e.target.value)
+              }
             >
               <option value="all">All Status</option>
               <option value="open">Open</option>
@@ -892,7 +1337,9 @@ const SupportTicket: React.FC = () => {
 
             <select
               value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
+              onChange={(e) =>
+                setPriorityFilter(e.target.value)
+              }
             >
               <option value="all">All Priority</option>
               <option value="urgent">Urgent</option>
@@ -918,22 +1365,32 @@ const SupportTicket: React.FC = () => {
 
                 <p>
                   There are no{" "}
-                  {activeRole === "requestor" ? "requester" : "caregiver"}{" "}
-                  support tickets matching your current filters.
+                  {activeRole === "requestor"
+                    ? "requester"
+                    : "caregiver"}{" "}
+                  {activeCategoryTab === "supportHelp"
+                    ? "Support Help"
+                    : "Ask for Help"}{" "}
+                  tickets matching your current filters.
                 </p>
               </div>
             ) : (
-              filteredTickets.map((ticket) => {
+              paginatedTickets.map((ticket) => {
                 const isSelected =
                   selectedTicket?._id === ticket._id;
 
                 return (
                   <div
-                    key={ticket._id || (ticket as any).ticketId}
+                    key={
+                      ticket._id ||
+                      (ticket as any).ticketId
+                    }
                     className={`ticket-item ${
                       isSelected ? "selected" : ""
                     }`}
-                    onClick={() => handleTicketClick(ticket)}
+                    onClick={() =>
+                      handleTicketClick(ticket)
+                    }
                   >
                     <div className="ticket-avatar">
                       {getInitials(ticket)}
@@ -953,15 +1410,22 @@ const SupportTicket: React.FC = () => {
                       </div>
 
                       <div className="ticket-user">
-                        <span>{getUserName(ticket)}</span>
+                        <span>
+                          {getUserName(ticket)}
+                        </span>
+
                         <span>•</span>
 
                         <strong className="ticket-public-id">
-                          {getPublicIdLabel(ticket)}: {getPublicId(ticket)}
+                          {getPublicIdLabel(ticket)}:{" "}
+                          {getPublicId(ticket)}
                         </strong>
 
                         <span>•</span>
-                        <span>{getUserEmail(ticket)}</span>
+
+                        <span>
+                          {getUserEmail(ticket)}
+                        </span>
                       </div>
 
                       <div className="ticket-bottom-row">
@@ -970,7 +1434,10 @@ const SupportTicket: React.FC = () => {
                             ticket
                           )}`}
                         >
-                          {getStatus(ticket).replace("_", " ")}
+                          {getStatus(ticket).replace(
+                            "_",
+                            " "
+                          )}
                         </span>
 
                         <span className="ticket-date">
@@ -983,6 +1450,109 @@ const SupportTicket: React.FC = () => {
               })
             )}
           </div>
+
+          {/* PAGINATION */}
+
+          {!loading && filteredTickets.length > 0 && (
+            <div
+              className="support-pagination"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 12,
+                padding: "16px 20px",
+                borderTop: "1px solid #e2e8f0",
+                background: "#ffffff",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 13,
+                  color: "#64748b",
+                  fontWeight: 500,
+                }}
+              >
+                Showing{" "}
+                <strong>{startRecord}</strong> to{" "}
+                <strong>{endRecord}</strong> of{" "}
+                <strong>
+                  {filteredTickets.length}
+                </strong>{" "}
+                tickets
+              </span>
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  flexWrap: "wrap",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => goToPage(1)}
+                  disabled={currentPage === 1}
+                  style={paginationButtonStyle(
+                    currentPage === 1
+                  )}
+                >
+                  First
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    goToPage(currentPage - 1)
+                  }
+                  disabled={currentPage === 1}
+                  style={paginationButtonStyle(
+                    currentPage === 1
+                  )}
+                >
+                  Previous
+                </button>
+
+                <span
+                  style={{
+                    padding: "8px 12px",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: "#14344A",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Page {currentPage} of {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    goToPage(currentPage + 1)
+                  }
+                  disabled={currentPage >= totalPages}
+                  style={paginationButtonStyle(
+                    currentPage >= totalPages
+                  )}
+                >
+                  Next
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => goToPage(totalPages)}
+                  disabled={currentPage >= totalPages}
+                  style={paginationButtonStyle(
+                    currentPage >= totalPages
+                  )}
+                >
+                  Last
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* RIGHT - DETAIL */}
@@ -990,13 +1560,15 @@ const SupportTicket: React.FC = () => {
         <div className="ticket-detail-card">
           {!selectedTicket ? (
             <div className="no-ticket-selected">
-              <div className="detail-empty-icon">💬</div>
+              <div className="detail-empty-icon">
+                💬
+              </div>
 
               <h2>Select a ticket</h2>
 
               <p>
-                Select a support ticket from the list to view its details
-                and conversation.
+                Select a support ticket from the list to
+                view its details and conversation.
               </p>
             </div>
           ) : detailLoading ? (
@@ -1015,7 +1587,9 @@ const SupportTicket: React.FC = () => {
                   </div>
 
                   <div>
-                    <h2>{getSubject(selectedTicket)}</h2>
+                    <h2>
+                      {getSubject(selectedTicket)}
+                    </h2>
 
                     <p>
                       Care ID:{" "}
@@ -1026,7 +1600,8 @@ const SupportTicket: React.FC = () => {
 
                     <p>
                       Public Ticket ID:{" "}
-                      {(selectedTicket as any).publicTicketId || "-"}
+                      {(selectedTicket as any)
+                        .publicTicketId || "-"}
                     </p>
                   </div>
                 </div>
@@ -1037,7 +1612,9 @@ const SupportTicket: React.FC = () => {
                       selectedTicket
                     )}`}
                   >
-                    {getStatus(selectedTicket).replace("_", " ")}
+                    {getStatus(
+                      selectedTicket
+                    ).replace("_", " ")}
                   </span>
 
                   <span
@@ -1055,11 +1632,16 @@ const SupportTicket: React.FC = () => {
               <div className="customer-info">
                 <div>
                   <span>Name</span>
-                  <strong>{getUserName(selectedTicket)}</strong>
+                  <strong>
+                    {getUserName(selectedTicket)}
+                  </strong>
                 </div>
 
                 <div>
-                  <span>{getPublicIdLabel(selectedTicket)}</span>
+                  <span>
+                    {getPublicIdLabel(selectedTicket)}
+                  </span>
+
                   <strong>
                     {getPublicId(selectedTicket)}
                   </strong>
@@ -1067,19 +1649,26 @@ const SupportTicket: React.FC = () => {
 
                 <div>
                   <span>Email</span>
-                  <strong>{getUserEmail(selectedTicket)}</strong>
+                  <strong>
+                    {getUserEmail(selectedTicket)}
+                  </strong>
                 </div>
 
                 <div>
                   <span>Category</span>
                   <strong>
-                    {(selectedTicket as any).category || "-"}
+                    {(selectedTicket as any).category ||
+                      "-"}
                   </strong>
                 </div>
 
                 <div>
                   <span>Created</span>
-                  <strong>{formatDate(selectedTicket.createdAt)}</strong>
+                  <strong>
+                    {formatDate(
+                      selectedTicket.createdAt
+                    )}
+                  </strong>
                 </div>
               </div>
 
@@ -1105,7 +1694,9 @@ const SupportTicket: React.FC = () => {
                         </strong>
 
                         <span>
-                          {formatDate(selectedTicket.createdAt)}
+                          {formatDate(
+                            selectedTicket.createdAt
+                          )}
                         </span>
                       </div>
 
@@ -1114,7 +1705,10 @@ const SupportTicket: React.FC = () => {
                       </div>
 
                       <AttachmentList
-                        attachments={(selectedTicket as any).attachments}
+                        attachments={
+                          (selectedTicket as any)
+                            .attachments
+                        }
                       />
                     </div>
                   </div>
@@ -1128,8 +1722,9 @@ const SupportTicket: React.FC = () => {
                   (selectedTicket as any).replies.map(
                     (reply: any, index: number) => {
                       const isAdmin =
-                        String(reply?.senderRole || "").toLowerCase() ===
-                        "admin";
+                        String(
+                          reply?.senderRole || ""
+                        ).toLowerCase() === "admin";
 
                       return (
                         <div
@@ -1151,21 +1746,28 @@ const SupportTicket: React.FC = () => {
                               <strong>
                                 {isAdmin
                                   ? "Admin"
-                                  : getUserName(selectedTicket)}
+                                  : getUserName(
+                                      selectedTicket
+                                    )}
                               </strong>
 
                               <span>
-                                {formatDate(reply?.createdAt)}
+                                {formatDate(
+                                  reply?.createdAt
+                                )}
                               </span>
                             </div>
 
                             <div className="message-bubble">
-                              {reply?.message || reply?.text || ""}
+                              {reply?.message ||
+                                reply?.text ||
+                                ""}
                             </div>
 
                             <AttachmentList
                               attachments={
-                                reply?.attachments || reply?.attachment
+                                reply?.attachments ||
+                                reply?.attachment
                               }
                             />
                           </div>
@@ -1174,11 +1776,13 @@ const SupportTicket: React.FC = () => {
                     }
                   )}
 
-                {getDescription(selectedTicket) === "" &&
+                {getDescription(selectedTicket) ===
+                  "" &&
                   (!Array.isArray(
                     (selectedTicket as any).replies
                   ) ||
-                    (selectedTicket as any).replies.length === 0) && (
+                    (selectedTicket as any).replies
+                      .length === 0) && (
                     <div className="no-messages">
                       No conversation messages yet.
                     </div>
@@ -1192,7 +1796,9 @@ const SupportTicket: React.FC = () => {
 
                 <textarea
                   value={replyMessage}
-                  onChange={(e) => setReplyMessage(e.target.value)}
+                  onChange={(e) =>
+                    setReplyMessage(e.target.value)
+                  }
                   placeholder="Type your reply here..."
                   rows={4}
                   disabled={replyLoading}
@@ -1207,7 +1813,8 @@ const SupportTicket: React.FC = () => {
                     className="send-reply-btn"
                     onClick={handleSendReply}
                     disabled={
-                      replyLoading || !replyMessage.trim()
+                      replyLoading ||
+                      !replyMessage.trim()
                     }
                   >
                     {replyLoading ? (
