@@ -1533,7 +1533,7 @@ const renderBookings = () => (
               <th>Service</th>
               <th>Scheduled Date</th>
               <th>Broadcast Status</th>
-              <th>Care giver Declines</th>
+             <th>Notified Count</th>
               <th>Created At</th>
               <th>Action</th>
             </tr>
@@ -1588,9 +1588,9 @@ const renderBookings = () => (
                 </td>
 
                 <td>
-                  <span className="booking-table-text">
-                    {item.providerDeclines?.length || 0}
-                  </span>
+                   <span className="booking-table-text">
+    {(item as any).notifiedProviders?.length || 0}
+  </span>
                 </td>
 
                 <td>
