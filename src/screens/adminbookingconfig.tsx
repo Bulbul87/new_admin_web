@@ -41,7 +41,10 @@ import {
   type ServiceResponseParams,
   type PastServicesParams,
 } from "../service/adminbookingservice";
-
+import {
+  getAllProviders,
+  type User,
+} from "../service/admin.service";
 import "../css/bookinghistory.css";
 
 type Tab =
@@ -87,7 +90,14 @@ const BookingHistoryScreen: React.FC = () => {
 
   const [refreshKey, setRefreshKey] = useState(0);
 
+const [selectedBroadcast, setSelectedBroadcast] =
+  useState<BroadcastRecord | null>(null);
 
+const [broadcastProviders, setBroadcastProviders] =
+  useState<User[]>([]);
+
+const [broadcastProvidersLoading, setBroadcastProvidersLoading] =
+  useState(false);
 
 
   // =====================================================
@@ -198,6 +208,139 @@ const isSomeBookingSelected =
     return booking.bookingId || booking._id;
   };
 
+  // =====================================================
+// MULTIPLE SERVICE CATEGORY NAMES
+// =====================================================
+
+const getBookingCategoryNames = (item: any): string => {
+  if (!item) return "—";
+
+  const categories: string[] = [];
+
+  const addCategory = (value: any) => {
+    if (!value || typeof value !== "string") return;
+
+    const category = value.trim();
+
+    if (!category) return;
+
+    const exists = categories.some(
+      (existing) =>
+        existing.toLowerCase() === category.toLowerCase()
+    );
+
+    if (!exists) {
+      categories.push(category);
+    }
+  };
+
+  // Extract categories from selected task labels.
+  // Example: "Housekeeping: Laundry" -> "Housekeeping"
+  if (Array.isArray(item.tasks)) {
+    item.tasks.forEach((task: any) => {
+      if (typeof task !== "string") return;
+
+      const separatorIndex = task.indexOf(":");
+
+      if (separatorIndex > 0) {
+        addCategory(task.substring(0, separatorIndex));
+      }
+    });
+  }
+
+  // Add any explicitly supplied category fields.
+  if (Array.isArray(item.categories)) {
+    item.categories.forEach((category: any) => {
+      addCategory(
+        typeof category === "string"
+          ? category
+          : category?.name || category?.category
+      );
+    });
+  }
+
+  if (Array.isArray(item.serviceCategories)) {
+    item.serviceCategories.forEach((category: any) => {
+      addCategory(
+        typeof category === "string"
+          ? category
+          : category?.name || category?.category
+      );
+    });
+  }
+
+  // Fallback to the primary service category/name.
+  if (categories.length === 0) {
+    addCategory(item.service?.category);
+    addCategory(item.service?.name);
+  }
+
+  return categories.length ? categories.join(", ") : "—";
+};
+
+  const getBroadcastProviderId = (provider: any): string => {
+  if (!provider) return "";
+
+  if (typeof provider === "string") return provider;
+
+  return provider._id || provider.id || "";
+};
+
+const getBroadcastProvider = (provider: any): User | undefined => {
+  const providerId = getBroadcastProviderId(provider);
+
+  return broadcastProviders.find(
+    (item) => item._id === providerId
+  );
+};
+
+const getBroadcastCaregiverStatus = (
+  broadcast: BroadcastRecord,
+  providerId: string
+): "accepted" | "rejected" | "pending" => {
+  const acceptedBy = (broadcast as any).acceptedBy;
+
+  if (getBroadcastProviderId(acceptedBy) === providerId) {
+    return "accepted";
+  }
+
+  const declined = (broadcast.providerDeclines || []).some(
+    (item: any) =>
+      getBroadcastProviderId(item.provider) === providerId
+  );
+
+  return declined ? "rejected" : "pending";
+};
+
+const loadBroadcastProviders = async () => {
+  setBroadcastProvidersLoading(true);
+
+  try {
+    const firstPage = await getAllProviders(1, 100);
+
+    let allProviders = firstPage.users || [];
+    const totalPages = firstPage.pagination?.totalPages || 1;
+
+    for (let currentPage = 2; currentPage <= totalPages; currentPage++) {
+      const result = await getAllProviders(currentPage, 100);
+      allProviders = [...allProviders, ...(result.users || [])];
+    }
+
+    setBroadcastProviders(allProviders);
+  } catch (error) {
+    console.error("Failed to load broadcast caregivers:", error);
+  } finally {
+    setBroadcastProvidersLoading(false);
+  }
+};
+
+const openBroadcastDetails = async (broadcast: BroadcastRecord) => {
+  setSelectedBroadcast(broadcast);
+
+  if (!broadcastProviders.length) {
+    await loadBroadcastProviders();
+  }
+};
 
   // =====================================================
 // BOOKING SELECTION HANDLERS
@@ -662,7 +805,7 @@ const handleExportBookingsExcel = () => {
 
       "Caregiver Email": booking.provider?.email || "",
 
-      "Service Name": booking.service?.name || "",
+      "Service Name": getBookingCategoryNames(booking),
 
       "Scheduled Date": booking.scheduledDate
         ? formatDate(booking.scheduledDate)
@@ -910,8 +1053,8 @@ const renderBookings = () => (
                   <div className="booking-service">
                     <BriefcaseBusiness size={16} />
                     <span>
-                      {item.service?.name || "—"}
-                    </span>
+  {getBookingCategoryNames(item)}
+</span>
                   </div>
                 </td>
 
@@ -1054,7 +1197,7 @@ const renderBookings = () => (
                 <td>
                   <div className="booking-service">
                     <BriefcaseBusiness size={16} />
-                    <span>{item.service?.name || "—"}</span>
+                   <span>{getBookingCategoryNames(item)}</span>
                   </div>
                 </td>
 
@@ -1166,9 +1309,9 @@ const renderBookings = () => (
                 </td>
 
                 <td>
-                  <span className="booking-service-name">
-                    {item.service?.name || "—"}
-                  </span>
+                 <span className="booking-service-name">
+  {getBookingCategoryNames(item)}
+</span>
                 </td>
 
                 <td>
@@ -1295,9 +1438,9 @@ const renderBookings = () => (
                 </td>
 
                 <td>
-                  <span className="booking-service-name">
-                    {item.service?.name || "—"}
-                  </span>
+                 <span className="booking-service-name">
+  {getBookingCategoryNames(item)}
+</span>
                 </td>
 
                 <td>
@@ -1392,6 +1535,7 @@ const renderBookings = () => (
               <th>Broadcast Status</th>
               <th>Care giver Declines</th>
               <th>Created At</th>
+              <th>Action</th>
             </tr>
           </thead>
 
@@ -1419,7 +1563,7 @@ const renderBookings = () => (
                 <td>
                   <div className="booking-service">
                     <BriefcaseBusiness size={16} />
-                    <span>{item.service?.name || "—"}</span>
+                  <span>{getBookingCategoryNames(item)}</span>
                   </div>
                 </td>
 
@@ -1452,12 +1596,22 @@ const renderBookings = () => (
                 <td>
                   {formatDateTime(item.createdAt)}
                 </td>
+                <td>
+  <button
+    type="button"
+    className="booking-view-btn"
+    title="View Broadcast Details"
+    onClick={() => openBroadcastDetails(item)}
+  >
+    <Eye size={18} />
+  </button>
+</td>
               </tr>
             ))}
 
             {!loading && broadcasts.length === 0 && (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={7}>
                   <div className="booking-empty">
                     No broadcast records found.
                   </div>
@@ -1470,6 +1624,232 @@ const renderBookings = () => (
     </div>
   );
 
+
+  const renderBroadcastDetails = () => {
+  if (!selectedBroadcast) return null;
+
+  const broadcast = selectedBroadcast;
+  const notifiedProviders = (broadcast as any).notifiedProviders || [];
+
+  const acceptedCount = notifiedProviders.filter((item: any) =>
+    getBroadcastCaregiverStatus(
+      broadcast,
+      getBroadcastProviderId(item.provider)
+    ) === "accepted"
+  ).length;
+
+  const rejectedCount = notifiedProviders.filter((item: any) =>
+    getBroadcastCaregiverStatus(
+      broadcast,
+      getBroadcastProviderId(item.provider)
+    ) === "rejected"
+  ).length;
+
+  const pendingCount = notifiedProviders.length -
+    acceptedCount -
+    rejectedCount;
+
+  return (
+    <div
+      className="broadcast-modal-overlay"
+      onClick={() => setSelectedBroadcast(null)}
+    >
+      <div
+        className="broadcast-modal"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="broadcast-modal-header">
+          <div>
+            <h2>Broadcast Details</h2>
+            <p>Caregiver notification and response history</p>
+          </div>
+
+          <button
+            type="button"
+            className="broadcast-modal-close"
+            onClick={() => setSelectedBroadcast(null)}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="broadcast-modal-body">
+          <h3>Broadcast Overview</h3>
+
+          <div className="broadcast-detail-grid">
+            <div>
+              <label>Requestor</label>
+              <strong>{getName(broadcast.user)}</strong>
+            </div>
+
+            <div>
+              <label>Requestor Email</label>
+              <strong>{broadcast.user?.email || "—"}</strong>
+            </div>
+
+            <div>
+              <label>Public Requester ID</label>
+              <strong>
+                {broadcast.user?.publicRequesterId ||
+                  broadcast.user?.requestorInfo?.publicRequesterId ||
+                  "—"}
+              </strong>
+            </div>
+
+            <div>
+              <label>Service</label>
+            <strong>{getBookingCategoryNames(broadcast)}</strong>
+            </div>
+
+            <div>
+              <label>Scheduled Date</label>
+              <strong>{formatDate(broadcast.scheduledDate)}</strong>
+            </div>
+
+            <div>
+              <label>Scheduled Time</label>
+              <strong>{getTimeLabel(broadcast.scheduledTime)}</strong>
+            </div>
+
+            <div>
+              <label>Broadcast Status</label>
+              <strong>{formatStatus(broadcast.status)}</strong>
+            </div>
+
+            <div>
+              <label>Created At</label>
+              <strong>{formatDateTime(broadcast.createdAt)}</strong>
+            </div>
+          </div>
+
+          <h3>Caregiver Response Summary</h3>
+
+          <div className="broadcast-summary-grid">
+            <div>
+              <strong>{notifiedProviders.length}</strong>
+              <span>Notified</span>
+            </div>
+
+            <div>
+              <strong>{acceptedCount}</strong>
+              <span>Accepted</span>
+            </div>
+
+            <div>
+              <strong>{rejectedCount}</strong>
+              <span>Rejected</span>
+            </div>
+
+            <div>
+              <strong>{pendingCount}</strong>
+              <span>Pending</span>
+            </div>
+          </div>
+
+          <h3>Notified Caregivers</h3>
+
+          {broadcastProvidersLoading ? (
+            <div className="booking-loading-card">
+              <RefreshCw size={20} className="booking-spin" />
+              Loading caregiver details...
+            </div>
+          ) : (
+            <div className="booking-table-wrapper">
+              <table className="booking-table">
+                <thead>
+                  <tr>
+                    <th>Caregiver</th>
+                    <th>Email</th>
+                    <th>Public Provider ID</th>
+                    <th>Response</th>
+                    <th>Notified At</th>
+                    <th>Viewed</th>
+                    <th>Match Tier</th>
+                    <th>Covered Tasks</th>
+                    <th>Missing Tasks</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {notifiedProviders.map((notification: any, index: number) => {
+                    const providerId = getBroadcastProviderId(
+                      notification.provider
+                    );
+
+                    const provider =
+                      getBroadcastProvider(notification.provider);
+
+                    const responseStatus =
+                      getBroadcastCaregiverStatus(
+                        broadcast,
+                        providerId
+                      );
+
+                    return (
+                      <tr key={`${providerId}-${index}`}>
+                        <td>
+                          {provider
+                            ? `${provider.firstName || ""} ${provider.lastName || ""}`.trim() || "—"
+                            : "Caregiver details unavailable"}
+                        </td>
+
+                        <td>{provider?.email || "—"}</td>
+
+                        <td>
+                          {provider?.publicProviderId ||
+                            provider?.providerInfo?.publicProviderId ||
+                            "—"}
+                        </td>
+
+                        <td>
+                          {getResponseBadge(responseStatus)}
+                        </td>
+
+                        <td>
+                          {formatDateTime(notification.notifiedAt)}
+                        </td>
+
+                        <td>
+                          {notification.viewed ? "Viewed" : "Not Viewed"}
+                        </td>
+
+                        <td>
+                          {formatStatus(notification.matchTier)}
+                        </td>
+
+                        <td>
+                          {notification.coveredTasks?.length
+                            ? notification.coveredTasks.join(", ")
+                            : "—"}
+                        </td>
+
+                        <td>
+                          {notification.missingTasks?.length
+                            ? notification.missingTasks.join(", ")
+                            : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+
+                  {notifiedProviders.length === 0 && (
+                    <tr>
+                      <td colSpan={9}>
+                        <div className="booking-empty">
+                          No caregivers were notified.
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
   // =====================================================
   // MAIN UI
   // =====================================================
@@ -1854,6 +2234,7 @@ const renderBookings = () => (
           </div>
         </div>
 
+     {renderBroadcastDetails()}
       </div>
     </div>
   );
